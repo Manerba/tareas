@@ -993,15 +993,15 @@ async def upsert_task_note(task_id: int, note: NoteUpdate, user=Depends(get_curr
     """Eigene Notiz fuer eine Aufgabe erstellen/aktualisieren."""
     with db_transaction() as db:
         require_task_access(db, task_id, user, "contribute")
-        db.execute(
+        note_id = db.execute(
             """INSERT INTO task_notes (task_id, user_id, content, updated_at)
                VALUES (?, ?, ?, datetime('now'))
                ON CONFLICT(task_id, user_id) DO UPDATE SET
                    content_format = 'markdown', content = excluded.content,
-                   updated_at = datetime('now')""",
+                   updated_at = datetime('now') RETURNING id""",
             (task_id, user["id"], note.content),
-        )
-    log_change(user, "task_note", task_id, "update", {"content_len": len(note.content)})
+        ).fetchone()[0]
+    log_change(user, "task_note", task_id, "update", {"local_id": note_id, "content_len": len(note.content)})
     return {"message": "Notiz gespeichert"}
 
 
@@ -1122,15 +1122,15 @@ async def upsert_subtask_note(task_id: int, subtask_id: int, note: NoteUpdate, u
     """Eigene Notiz fuer eine Teilaufgabe erstellen/aktualisieren."""
     with db_transaction() as db:
         require_subtask_access(db, subtask_id, user, "contribute", task_id=task_id)
-        db.execute(
+        note_id = db.execute(
             """INSERT INTO sub_task_notes (sub_task_id, user_id, content, updated_at)
                VALUES (?, ?, ?, datetime('now'))
                ON CONFLICT(sub_task_id, user_id) DO UPDATE SET
                    content_format = 'markdown', content = excluded.content,
-                   updated_at = datetime('now')""",
+                   updated_at = datetime('now') RETURNING id""",
             (subtask_id, user["id"], note.content),
-        )
-    log_change(user, "sub_task_note", subtask_id, "update", {"content_len": len(note.content)})
+        ).fetchone()[0]
+    log_change(user, "sub_task_note", subtask_id, "update", {"local_id": note_id, "content_len": len(note.content)})
     return {"message": "Notiz gespeichert"}
 
 

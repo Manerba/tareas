@@ -127,6 +127,7 @@ def build_agent_metadata(request: Request | None = None, *, mcp_base_url: str | 
             "Store the real MCP token only in the local agent-client configuration.",
             "Never write tokens or secrets to AGENTS.md, docs, .env files, logs, issues, or Tareas notes.",
             "Use Tareas MCP as the single point of truth for project planning.",
+            "Use recent_activity for chronological shift reports; follow next_cursor with the same time window and filters.",
             "Use list_projects_page for compact paginated lists, following next_offset until null; load descriptions and subtasks with get_project. list_projects keeps its legacy list response.",
             "Status values are offen, in_arbeit, erledigt and abgebrochen; subtask progress is an integer from 0 to 100. Project status is derived from completed subtasks, with cancellation taking precedence.",
             "create_project/update_project accept parent_subtask_id (PID) to link one child project per parent subtask. update_project(parent_subtask_id=0) unlinks. Both sides need edit access, no permission inheritance or cycles. Parent progress is the share of completed child subtasks, rounded down, empty=0. It propagates through all ancestors. Subtasks expose child_project_id/progress_automatic; writing linked status_percent fails with linked_project_progress_readonly. Unlinking/deleting the child keeps the last percentage; deleting the parent only detaches child projects.",
@@ -320,6 +321,7 @@ Eine korrekt gestartete Session sieht Tareas-Tools, z.B.:
 mcp__tareas__whoami
 mcp__tareas__list_projects
 mcp__tareas__list_projects_page
+mcp__tareas__recent_activity
 mcp__tareas__get_project
 mcp__tareas__get_project_status
 mcp__tareas__patch_description
@@ -570,6 +572,25 @@ Direkte externe WebDAV-Schreiber kennen diese Tareas-Sperre nicht.
 Audit und Ergebnis enthalten nur Metadaten, keine Dateiinhalte.
 Nach unklarem Netzwerkfehler zuerst `file.read` pruefen: erneutes Anhaengen ist
 nicht idempotent und kann dieselbe Ergaenzung doppelt einfuegen.
+
+## Aktivität und Schichtübergaben
+
+`recent_activity(since="2026-12-11T00:00:00Z", until="2026-12-12T00:00:00Z", limit=100)`
+liefert protokollierte Ereignisse chronologisch absteigend (bei Gleichstand nach event_id).
+since ist inklusiv, until exklusiv. Beide brauchen eine Zeitzone. Optional nach
+project_id oder types filtern: task (auch Projekte), sub_task, task_note, sub_task_note,
+task_handoff, sub_task_handoff. Limit 1–500. Mit gleichen Filtern und next_cursor als
+cursor weiterlesen, bis next_cursor null ist. event_id dient zur Deduplizierung.
+
+entity_id ist die lokale Objekt-ID innerhalb des Typs. project_id bezeichnet auch
+eine normale Aufgabe. values enthält verfügbare alte/neue Werte für Status, Fortschritt
+oder Zuweisung. changed_fields nennt protokollierte Felder. Eigene Notizen speichern
+per Upsert und erscheinen dabei als update. reason ist die optionale Begründung.
+Für Handoffs nutzt handoff.get die ID mit task: bzw. subtask: als Präfix.
+
+Jede Seite prüft die aktuellen Leserechte. Nach dem Löschen einer Teilaufgabe ist
+Projektleserecht erforderlich. Gelöschte Projekte und unklar zuordenbare Alteinträge
+entfallen. Das Audit wird separat geschrieben und kann Lücken enthalten.
 
 ## Suche: Begriffe, Phrasen, Filter und Fundstellen
 

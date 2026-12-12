@@ -26,6 +26,7 @@ from fastapi import HTTPException
 from pydantic import Field
 
 from dashboard.agent_guide import build_agent_guide_markdown, build_agent_metadata
+from dashboard.activity import ActivityType, activity_page
 from dashboard.audit_log import log_change, diff_fields, normalize_reason
 from dashboard.db_utils import db_query, db_transaction
 from dashboard.task_types import normalize_task_type
@@ -220,6 +221,21 @@ def list_projects(status: ProjectStatus | None = None) -> list[dict]:
             [*params, *([status] if status else [])],
         ).fetchall()
         return [_task_to_dict(row) for row in rows]
+
+
+@mcp.tool(annotations={"readOnlyHint": True})
+def recent_activity(
+    since: str, until: str | None = None, project_id: int | None = None,
+    types: list[ActivityType] | None = None,
+    limit: Annotated[int, Field(strict=True, ge=1, le=500)] = 100,
+    cursor: str | None = None,
+) -> dict:
+    """Protokollierte sichtbare Ereignisse, neueste zuerst. since inklusiv, until exklusiv,
+    ISO-8601 mit Zeitzone. Mit gleichen Filtern und next_cursor als cursor weiterlesen.
+    Leere Seiten bedeuten keine sichtbaren protokollierten Ereignisse.
+    """
+    with db_query() as db:
+        return _access(activity_page, db, _user(), since, until, project_id, types, limit, cursor)
 
 
 @mcp.tool(annotations={"readOnlyHint": True})
@@ -1000,27 +1016,27 @@ def note_write(task_id: int, content: str, subtask_id: int | None = None) -> dic
     with db_transaction() as db:
         if subtask_id is not None:
             _access(require_subtask_access, db, subtask_id, user, "contribute", task_id=task_id)
-            db.execute(
+            note_id = db.execute(
                 """INSERT INTO sub_task_notes (sub_task_id, user_id, content, updated_at)
                    VALUES (?, ?, ?, datetime('now'))
                    ON CONFLICT(sub_task_id, user_id) DO UPDATE SET
-                       content_format = 'markdown', content = excluded.content, updated_at = datetime('now')""",
+                       content_format = 'markdown', content = excluded.content, updated_at = datetime('now') RETURNING id""",
                 (subtask_id, user["id"], content),
-            )
+            ).fetchone()[0]
             entity_id = subtask_id
             entity_type = "sub_task_note"
         else:
             _access(require_task_access, db, task_id, user, "contribute")
-            db.execute(
+            note_id = db.execute(
                 """INSERT INTO task_notes (task_id, user_id, content, updated_at)
                    VALUES (?, ?, ?, datetime('now'))
                    ON CONFLICT(task_id, user_id) DO UPDATE SET
-                       content_format = 'markdown', content = excluded.content, updated_at = datetime('now')""",
+                       content_format = 'markdown', content = excluded.content, updated_at = datetime('now') RETURNING id""",
                 (task_id, user["id"], content),
-            )
+            ).fetchone()[0]
             entity_id = task_id
             entity_type = "task_note"
-    log_change(user, entity_type, entity_id, "update", {"content_len": len(content)})
+    log_change(user, entity_type, entity_id, "update", {"local_id": note_id, "content_len": len(content)})
     return {"saved": True, "task_id": task_id, "subtask_id": subtask_id}
 
 
@@ -1070,7 +1086,7 @@ def note_delete(task_id: int, subtask_id: int | None = None) -> dict:
             entity_id = task_id
             entity_type = "task_note"
 
-    log_change(user, entity_type, entity_id, "delete", {"content_len": len(existing["content"] or "")})
+    log_change(user, entity_type, entity_id, "delete", {"local_id": existing["id"], "content_len": len(existing["content"] or "")})
     return {"deleted": True, "task_id": task_id, "subtask_id": subtask_id}
 
 

@@ -259,6 +259,16 @@ class MCPEndpointTests(unittest.TestCase):
                 self.assertEqual(audit['actor_type'], 'mcp')
                 self.assertNotIn('reason', json.loads(audit['changes_json']))
 
+                activity = self.call(client, reader, 'recent_activity', {
+                    'since': '2000-01-01T00:00:00Z', 'project_id': self.project, 'types': ['task'], 'limit': 1,
+                })
+                event = activity['items'][0]
+                self.assertEqual(event['event_id'], audit['id'])
+                self.assertEqual(event['changed_fields'], ['description'])
+                self.assertEqual(event['actor']['id'], self.users['owner'])
+                self.assertEqual(event['reason'], reason)
+                self.assertNotIn(source, json.dumps(activity, ensure_ascii=False))
+
                 subtask = self.call(client, owner, 'create_subtask', {
                     'project_id': self.project, 'name': f'Prüfung Port {port}', 'description': source,
                 })

@@ -249,6 +249,7 @@ MCP transport sessions belong to the endpoint where they were established.
 - Every token is mapped to its own `mcp` user in the database.
 - Assigning a project to a user grants access to notes and handoffs on all its subtasks, including writing their own notes and handoffs. Individual subtask assignments are not required for this access.
 - Write operations are recorded in the audit log and can be reviewed in the Admin Panel. `note.update` remains admin-only. `handoff.update` also lets authors with contribution rights correct their own entries within 300 seconds using the revision from `handoff.get/list`; author and creation time are preserved.
+- For a shift report, call `recent_activity(since="2026-12-11T00:00:00Z", until="2026-12-12T00:00:00Z")`. The start is inclusive and the end exclusive. Pass `next_cursor` as `cursor` with the same filters to read the next page. Each page checks current read permissions. The feed covers recorded task, subtask, note and handoff events; audit gaps and ambiguous historical entries can be absent.
 - Available tools cover projects, subtasks, dependencies, editable notes (`note.*`), handoffs/progress history (`handoff.*`), project files (`file.*`), users, areas, search, self-assignment, and `whoami`.
 
 Use `list_projects_page` for compact project lists. It returns `items`, `total`,

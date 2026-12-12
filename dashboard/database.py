@@ -409,6 +409,12 @@ def _initialize_db(conn: sqlite3.Connection):
         if "global_permission" not in {r[1] for r in conn.execute("PRAGMA table_info(mcp_tokens)")}:
             conn.execute("ALTER TABLE mcp_tokens ADD COLUMN global_permission TEXT NOT NULL DEFAULT 'none' "
                          "CHECK (global_permission IN ('none', 'read', 'write'))")
+        if "activity_project_id" not in {r[1] for r in conn.execute("PRAGMA table_info(audit_log)")}:
+            from dashboard.activity import record_scope
+            for column in ("activity_project_id", "activity_subtask_id", "activity_entity_id"):
+                conn.execute(f"ALTER TABLE audit_log ADD COLUMN {column} INTEGER")
+            record_scope(conn)
+            conn.execute("CREATE INDEX idx_activity_project ON audit_log(activity_project_id, timestamp DESC, id DESC)")
         if "reason" not in {r[1] for r in conn.execute("PRAGMA table_info(audit_log)")}:
             conn.execute("ALTER TABLE audit_log ADD COLUMN reason TEXT")
         for info_sql, column, alter_sql, mark_sql in (

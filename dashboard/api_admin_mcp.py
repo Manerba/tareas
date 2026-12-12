@@ -39,7 +39,7 @@ MCP_TOOLS = [
     "note.list", "note.write", "note.update", "note.delete",
     "handoff.list", "handoff.get", "handoff.add", "handoff.update", "handoff.delete",
     "file.list", "file.read", "file.search", "file.write", "file.append", "file.mkdir", "file.move", "file.delete",
-    "list_users", "list_areas", "search", "assign_self", "whoami",
+    "list_users", "list_areas", "recent_activity", "search", "assign_self", "whoami",
 ]
 
 

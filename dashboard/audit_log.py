@@ -10,6 +10,7 @@ import json
 import logging
 from typing import Any
 
+from dashboard.activity import ACTIVITY_ACTIONS, ACTIVITY_TYPES, record_scope
 from dashboard.database import get_db
 from dashboard.errors import ApplicationError
 
@@ -63,12 +64,14 @@ def log_change(
 
         db = get_db()
         try:
-            db.execute(
+            cursor = db.execute(
                 """INSERT INTO audit_log
                    (actor_user_id, actor_type, entity_type, entity_id, action, changes_json, reason)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (actor_user_id, actor_type, entity_type, entity_id, action, changes_json, normalize_reason(reason)),
             )
+            if entity_type in ACTIVITY_TYPES and action in ACTIVITY_ACTIONS:
+                record_scope(db, cursor.lastrowid)
             db.commit()
         finally:
             db.close()
