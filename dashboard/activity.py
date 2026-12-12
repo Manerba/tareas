@@ -78,10 +78,30 @@ def _event(row):
             change = {"new": change}
         values[key] = {k: v for k, v in change.items() if k in ("old", "new")
                        and (v is None or isinstance(v, (int, str)))}
+    entity_type = row["entity_type"]
+    subtask_name = row["subtask_name"]
+    if entity_type == "sub_task" and subtask_name is None:
+        # Löschereignisse enthalten den vor dem Löschen gelesenen Namen.
+        name = changes.get("name")
+        if isinstance(name, dict):
+            name = name.get("new")
+        if isinstance(name, str):
+            subtask_name = name
+    scope_name = row["project_name"] if row["activity_subtask_id"] is None else subtask_name
+    entity_name = scope_name
+    if entity_type not in ("task", "sub_task"):
+        kind = "Handoff" if entity_type.endswith("_handoff") else "Notiz"
+        entity_name = f"{kind} #{row['activity_entity_id']}"
+        if scope_name:
+            entity_name += f" · {scope_name}"
+    actor_name = row["actor_name"]
+    if row["actor_type"] == "system":
+        actor_name = "System"
     return {
         "event_id": row["id"], "timestamp": row["timestamp"].replace(" ", "T") + "Z",
-        "actor": {"id": row["actor_user_id"], "type": row["actor_type"]},
+        "actor": {"id": row["actor_user_id"], "type": row["actor_type"], "display_name": actor_name},
         "entity_type": row["entity_type"], "entity_id": row["activity_entity_id"],
+        "entity_name": entity_name, "project_name": row["project_name"], "subtask_name": subtask_name,
         "project_id": row["activity_project_id"], "subtask_id": row["activity_subtask_id"],
         "action": "update" if row["action"] in ("move", "status_change") else row["action"],
         "changed_fields": sorted(fields), "values": values, "reason": row["reason"],
@@ -118,7 +138,11 @@ def activity_page(db, user, since, until, project_id, types, limit, cursor):
         clauses.append("(a.timestamp, a.id) < (?, ?)")
         args.extend((parsed.isoformat(sep=" "), event_id))
     rows = db.execute(f"""
-        SELECT a.* FROM audit_log a
+        SELECT a.*, t.name AS project_name, st.name AS subtask_name,
+               coalesce(nullif(trim(coalesce(u.vorname, '') || ' ' || coalesce(u.nachname, '')), ''), u.username)
+                   AS actor_name
+        FROM audit_log a
+        LEFT JOIN users u ON u.id = a.actor_user_id
         JOIN tasks t ON t.id = a.activity_project_id
         LEFT JOIN sub_tasks st ON st.id = a.activity_subtask_id AND st.project_id = t.id
         WHERE {' AND '.join(clauses)}
@@ -129,4 +153,11 @@ def activity_page(db, user, since, until, project_id, types, limit, cursor):
     if len(rows) > limit:
         last = items[-1]
         next_cursor = f"{last['timestamp']}/{last['event_id']}"
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items, "next_cursor": next_cursor,
+        "coverage": {
+            "source": "audit_log", "scope": "visible_recorded_events",
+            "completeness_guaranteed": False,
+            "limitations": ["possible_audit_gaps", "unresolved_historical_entries", "deleted_projects_excluded"],
+        },
+    }

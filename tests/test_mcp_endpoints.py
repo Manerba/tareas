@@ -263,6 +263,9 @@ class MCPEndpointTests(unittest.TestCase):
                     'since': '2000-01-01T00:00:00Z', 'project_id': self.project, 'types': ['task'], 'limit': 1,
                 })
                 event = activity['items'][0]
+                self.assertFalse(activity['coverage']['completeness_guaranteed'])
+                self.assertEqual(event['project_name'], 'Endpoint test')
+                self.assertEqual(event['actor']['display_name'], 'owner')
                 self.assertEqual(event['event_id'], audit['id'])
                 self.assertEqual(event['changed_fields'], ['description'])
                 self.assertEqual(event['actor']['id'], self.users['owner'])

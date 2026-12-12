@@ -588,6 +588,13 @@ oder Zuweisung. changed_fields nennt protokollierte Felder. Eigene Notizen speic
 per Upsert und erscheinen dabei als update. reason ist die optionale Begründung.
 Für Handoffs nutzt handoff.get die ID mit task: bzw. subtask: als Präfix.
 
+Jede Seite enthält coverage mit source=audit_log, scope=visible_recorded_events,
+completeness_guaranteed=false und limitations, auch bei leerer Ergebnisliste.
+entity_name, project_name, subtask_name und actor.display_name liefern die aktuellen
+Anzeigenamen. Bei gelöschten Teilaufgaben dient der im Ereignis erfasste Name als
+Ersatz. Unbekannte Namen sind null. Titelose Notizen und Handoffs erhalten eine
+Bezeichnung aus Typ, ID und verfügbarem Kontext. Systemereignisse verwenden „System“.
+
 Jede Seite prüft die aktuellen Leserechte. Nach dem Löschen einer Teilaufgabe ist
 Projektleserecht erforderlich. Gelöschte Projekte und unklar zuordenbare Alteinträge
 entfallen. Das Audit wird separat geschrieben und kann Lücken enthalten.

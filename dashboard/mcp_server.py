@@ -232,7 +232,8 @@ def recent_activity(
 ) -> dict:
     """Protokollierte sichtbare Ereignisse, neueste zuerst. since inklusiv, until exklusiv,
     ISO-8601 mit Zeitzone. Mit gleichen Filtern und next_cursor als cursor weiterlesen.
-    Leere Seiten bedeuten keine sichtbaren protokollierten Ereignisse.
+    coverage beschreibt auf jeder Seite Quelle, Sichtbarkeit und Grenzen der Vollständigkeit.
+    Ereignisse liefern entity_name, project_name, subtask_name und actor.display_name.
     """
     with db_query() as db:
         return _access(activity_page, db, _user(), since, until, project_id, types, limit, cursor)

@@ -1,6 +1,7 @@
 # Changelog
 
 Zeitstempel;Version;Kategorie;Beschreibung
+12.12.2026 05:02;0.0.1+152;Feature;recent_activity liefert maschinenlesbare Audit-Abdeckung auf jeder Seite sowie Objekt-, Projekt-, Teilaufgaben- und Akteursnamen.
 12.12.2026 04:51;0.0.1+151;Feature;MCP recent_activity liefert protokollierte Änderungen an Aufgaben, Teilaufgaben, Notizen und Handoffs im Zeitfenster mit aktuellen Leserechten, Projekt- und Typfiltern sowie stabiler Cursor-Paginierung. Eindeutig zuordenbare Audit-Alteinträge werden übernommen.
 09.12.2026 12:31;0.0.1+150;Feature;Globale MCP-Tokenrechte beim Erstellen und nachträglich vergeben und mit Projektfreigaben kombinieren.
 10.11.2026 05:51;0.0.1+149;Feature;Suchfeld mit Praefix # auf exakte Task-/Projekt-, Teilaufgaben- und Handoff-IDs begrenzen. Keine Treffer aus Namen, Beschreibungen, Notiztexten, Notiz-IDs oder Positionen. Rechtegepruefte Primaerschluessel-Suche ohne FTS liefert hoechstens vier Treffer. Konkrete Subtask-/Handoff-Treffer beim zugehoerigen Projekt oder zugewiesenen Subtask direkt oeffnen. Normale Textsuche und kombinierbare Typ-/Status-/Kategoriefilter erhalten, alte Suchantworten verwerfen, Hinweise in sieben Sprachen
