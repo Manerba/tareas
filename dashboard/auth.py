@@ -221,7 +221,7 @@ def validate_mcp_bearer(token: str) -> dict | None:
     db = get_db()
     try:
         row = db.execute(
-            """SELECT t.id AS token_id, t.display_name,
+            """SELECT t.id AS token_id, t.display_name, t.global_permission,
                       u.id AS uid, u.username, u.vorname, u.nachname,
                       u.email, u.is_admin, u.auth_source
                FROM mcp_tokens t
@@ -244,6 +244,7 @@ def validate_mcp_bearer(token: str) -> dict | None:
             "email": row["email"],
             "is_admin": row["is_admin"],
             "auth_source": row["auth_source"] or "mcp",
+            "global_permission": row["global_permission"],
             "mcp_token_id": row["token_id"],
             "mcp_display_name": row["display_name"],
         }
@@ -281,7 +282,7 @@ async def get_file_user(request: Request) -> dict:
     return await get_current_user(request)
 
 
-def create_mcp_token(display_name: str, created_by_user_id: int) -> tuple[str, int]:
+def create_mcp_token(display_name: str, created_by_user_id: int, global_permission: str = "none") -> tuple[str, int]:
     """Legt einen neuen MCP-User samt Token an.
 
     Returns:
@@ -307,9 +308,9 @@ def create_mcp_token(display_name: str, created_by_user_id: int) -> tuple[str, i
         # 2. Token-Eintrag erstellen
         cursor = db.execute(
             """INSERT INTO mcp_tokens
-               (user_id, token_hash, display_name, created_by)
-               VALUES (?, ?, ?, ?)""",
-            (user_id, token_hash, display_name, created_by_user_id),
+               (user_id, token_hash, display_name, created_by, global_permission)
+               VALUES (?, ?, ?, ?, ?)""",
+            (user_id, token_hash, display_name, created_by_user_id, global_permission),
         )
         token_id = cursor.lastrowid
 
@@ -350,7 +351,7 @@ def list_mcp_tokens() -> list[dict]:
     try:
         rows = db.execute(
             """SELECT t.id, t.display_name, t.created_at, t.last_used_at,
-                      t.revoked_at, t.user_id,
+                      t.revoked_at, t.user_id, t.global_permission,
                       cb.username AS created_by_username
                FROM mcp_tokens t
                LEFT JOIN users cb ON t.created_by = cb.id
@@ -365,6 +366,7 @@ def list_mcp_tokens() -> list[dict]:
                 "revoked_at": r["revoked_at"],
                 "user_id": r["user_id"],
                 "created_by_username": r["created_by_username"],
+                "global_permission": r["global_permission"],
                 "active": r["revoked_at"] is None,
             }
             for r in rows

@@ -1,4 +1,8 @@
 {
+  "mcp.permission.label": "Globale Standardberechtigung",
+  "mcp.permission.none": "Keine",
+  "mcp.permission.read": "Lesen",
+  "mcp.permission.write": "Schreiben",
   "tasks.searchPlaceholder": "Suche oder #ID...",
   "tasks.idSearchHint": "Mit #123 nur Task-, Teilaufgaben- und Handoff-IDs suchen.",
   "tasks.idSearchSubtask": "Teilaufgabe #{id}",

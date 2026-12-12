@@ -1,4 +1,8 @@
 {
+  "mcp.permission.label": "Глобальное разрешение по умолчанию",
+  "mcp.permission.none": "Нет",
+  "mcp.permission.read": "Чтение",
+  "mcp.permission.write": "Запись",
   "tasks.searchPlaceholder": "Поиск или #ID...",
   "tasks.idSearchHint": "Введите #123 для поиска только по ID задач, подзадач и передач.",
   "tasks.idSearchSubtask": "Подзадача #{id}",

@@ -14,10 +14,11 @@ def task_permissions(db, task, user: dict) -> dict:
     shared_edit = bool(member and member["can_edit"])
     shared_create = bool(member and member["can_create"] and task["task_type"] == "projekt")
     shared_read = bool(member and (member["can_read"] or shared_edit or shared_create))
-    structure = manager or legacy or shared_edit
+    global_permission = user.get("global_permission")
+    structure = manager or legacy or shared_edit or global_permission == "write"
     edit = structure or (assignee and user.get("auth_source") == "mcp")
     return {
-        "can_read": manager or legacy or assignee or shared_read,
+        "can_read": manager or legacy or assignee or shared_read or global_permission in ("read", "write"),
         "can_edit": edit,
         "can_edit_status": edit or assignee,
         "can_manage": manager,
@@ -62,7 +63,7 @@ def require_subtask_access(db, subtask_id: int, user: dict, action: str | None =
 
 def task_visibility_sql(user: dict, *, subtask: bool = False) -> tuple[str, list[int]]:
     """Feste Aliase t/st fuer Listen und Suche, gleiche Regeln wie Einzelzugriffe."""
-    if user.get("is_admin"):
+    if user.get("is_admin") or user.get("global_permission") in ("read", "write"):
         return "1=1", []
     own_subtask = " OR st.assigned_to = ?" if subtask else ""
     clause = (

@@ -1,4 +1,8 @@
 {
+  "mcp.permission.label": "Permisiune globală implicită",
+  "mcp.permission.none": "Niciuna",
+  "mcp.permission.read": "Citire",
+  "mcp.permission.write": "Scriere",
   "tasks.searchPlaceholder": "Caută sau #ID...",
   "tasks.idSearchHint": "Folosește #123 pentru a căuta doar ID-uri de sarcini, subsarcini și predări.",
   "tasks.idSearchSubtask": "Subsarcină #{id}",

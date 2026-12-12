@@ -406,6 +406,9 @@ def _initialize_db(conn: sqlite3.Connection):
     # DDL und Markierung gemeinsam committen, auch nach einem abgebrochenen Upgrade.
     with conn:
         conn.execute("BEGIN IMMEDIATE")
+        if "global_permission" not in {r[1] for r in conn.execute("PRAGMA table_info(mcp_tokens)")}:
+            conn.execute("ALTER TABLE mcp_tokens ADD COLUMN global_permission TEXT NOT NULL DEFAULT 'none' "
+                         "CHECK (global_permission IN ('none', 'read', 'write'))")
         if "reason" not in {r[1] for r in conn.execute("PRAGMA table_info(audit_log)")}:
             conn.execute("ALTER TABLE audit_log ADD COLUMN reason TEXT")
         for info_sql, column, alter_sql, mark_sql in (

@@ -73,6 +73,35 @@ class TaskPermissionsTests(unittest.TestCase):
         response = self.client.request(method, path, json=body)
         self.assertEqual(response.status_code, 403, response.text)
 
+    def test_token_permission_changes_combine_with_project_grants(self):
+        from dashboard import api_admin_mcp, auth
+        from dashboard.permissions import require_task_access, task_visibility_sql
+
+        app = FastAPI()
+        app.include_router(api_admin_mcp.router)
+        app.dependency_overrides[auth.get_admin_user] = lambda: self.users["admin"]
+        with TestClient(app) as admin:
+            url = "/api/admin/mcp/tokens"
+            token = admin.post(url, json={"display_name": "agent"}).json()
+            initial = auth.validate_mcp_bearer(token["token"])
+            self.assertEqual(initial["global_permission"], "none")
+            self.users["agent"] = initial
+            self.set_members(self.project, [self.member("agent", edit=True)])
+            for level in ("read", "write", "none"):
+                response = admin.patch(f"{url}/{token['id']}", json={"global_permission": level})
+                self.assertEqual(response.status_code, 200, response.text)
+                user = auth.validate_mcp_bearer(token["token"])
+                with closing(database.get_db()) as db:
+                    _, project = require_task_access(db, self.project, user)
+                    _, task = require_task_access(db, self.task, user, None)
+                    self.assertTrue(project["can_edit"])
+                    self.assertFalse(task["can_manage"])
+                    self.assertEqual(task["can_read"], level != "none")
+                    self.assertEqual(task["can_edit"], level == "write")
+                    clause, args = task_visibility_sql(user)
+                    visible = db.execute(f"SELECT t.id FROM tasks t WHERE {clause}", args)
+                    self.assertEqual(self.task in {row["id"] for row in visible}, task["can_read"])
+
     def test_only_owner_and_admin_manage_permissions_on_tasks_and_projects(self):
         for name in self.users:
             self.login(name)

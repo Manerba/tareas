@@ -115,10 +115,16 @@ function renderMcpStatusSection() {
         </div>`;
 }
 
+function permissionOptions(current) {
+    return ['none', 'read', 'write'].map(level =>
+        `<option value="${level}" ${level === current ? 'selected' : ''}>${escapeHtml(t('mcp.permission.' + level))}</option>`
+    ).join('');
+}
+
 function renderMcpTokensSection() {
     let rows = '';
     if (mcpTokens.length === 0) {
-        rows = `<tr><td colspan="5" style="text-align:center;opacity:0.6;padding:20px">Keine Tokens vorhanden</td></tr>`;
+        rows = `<tr><td colspan="6" style="text-align:center;opacity:0.6;padding:20px">Keine Tokens vorhanden</td></tr>`;
     } else {
         for (const t of mcpTokens) {
             const statusBadge = t.active
@@ -134,6 +140,9 @@ function renderMcpTokensSection() {
                     <td>${escapeHtml(t.created_at || '')}</td>
                     <td>${lastUsed}</td>
                     <td>${statusBadge}</td>
+                    <td><select data-token-permission="${t.id}" aria-label="${escapeHtml(window.t('mcp.permission.label'))}" ${t.active ? '' : 'disabled'}>
+                        ${permissionOptions(t.global_permission)}
+                    </select></td>
                     <td>${action}</td>
                 </tr>`;
         }
@@ -151,6 +160,7 @@ function renderMcpTokensSection() {
                         <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border-color)">Erstellt</th>
                         <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border-color)">Zuletzt genutzt</th>
                         <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border-color)">Status</th>
+                        <th>${escapeHtml(t('mcp.permission.label'))}</th>
                         <th style="padding:8px;border-bottom:1px solid var(--border-color)"></th>
                     </tr>
                 </thead>
@@ -261,6 +271,25 @@ function wireMcpHandlers() {
     const newTokenBtn = document.getElementById('mcpNewTokenBtn');
     if (newTokenBtn) newTokenBtn.addEventListener('click', openNewTokenModal);
 
+    document.querySelectorAll('[data-token-permission]').forEach(select => {
+        select.addEventListener('change', async () => {
+            select.disabled = true;
+            try {
+                const resp = await fetch('/api/admin/mcp/tokens/' + select.dataset.tokenPermission, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ global_permission: select.value }),
+                });
+                if (!resp.ok) throw new Error(t('common.saveError'));
+            } catch (error) {
+                showNotification(error.message, 'error');
+            } finally {
+                await loadMcpTokens();
+                renderMcpTab();
+            }
+        });
+    });
+
     document.querySelectorAll('[data-revoke]').forEach(btn => {
         btn.addEventListener('click', () => revokeToken(parseInt(btn.dataset.revoke, 10)));
     });
@@ -305,6 +334,8 @@ function openNewTokenModal() {
                     Name (z. B. "Claude @ Projekt Foo")
                 </label>
                 <input type="text" id="mcpNewTokenName" style="width:100%" autocomplete="off">
+                <label for="mcpNewPermission">${escapeHtml(t('mcp.permission.label'))}</label>
+                <select id="mcpNewPermission">${permissionOptions('none')}</select>
             </div>
             <p style="opacity:0.75;font-size:12px;margin:0">
                 Beim Klick auf "Erstellen" wird der Token EINMAL angezeigt.
@@ -333,7 +364,7 @@ async function createTokenSubmit() {
         const resp = await fetch('/api/admin/mcp/tokens', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ display_name: name }),
+            body: JSON.stringify({ display_name: name, global_permission: document.getElementById('mcpNewPermission').value }),
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) throw new Error(data.detail || 'Fehler beim Erstellen');

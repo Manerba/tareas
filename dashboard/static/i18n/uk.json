@@ -1,4 +1,8 @@
 {
+  "mcp.permission.label": "Глобальний дозвіл за замовчуванням",
+  "mcp.permission.none": "Немає",
+  "mcp.permission.read": "Читання",
+  "mcp.permission.write": "Запис",
   "tasks.searchPlaceholder": "Пошук або #ID...",
   "tasks.idSearchHint": "Введіть #123 для пошуку лише за ID завдань, підзавдань і передач.",
   "tasks.idSearchSubtask": "Підзавдання #{id}",

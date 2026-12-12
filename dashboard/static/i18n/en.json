@@ -1,4 +1,8 @@
 {
+  "mcp.permission.label": "Global default permission",
+  "mcp.permission.none": "None",
+  "mcp.permission.read": "Read",
+  "mcp.permission.write": "Write",
   "tasks.searchPlaceholder": "Search or #ID...",
   "tasks.idSearchHint": "Use #123 to search only task, subtask and handoff IDs.",
   "tasks.idSearchSubtask": "Subtask #{id}",

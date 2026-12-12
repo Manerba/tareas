@@ -5,7 +5,7 @@ Pfad-Prefix: /api/admin/mcp
 Auth: get_admin_user pro Endpoint.
 """
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
@@ -19,7 +19,7 @@ from dashboard.auth import (
     set_mcp_enabled,
 )
 from dashboard.audit_log import log_change
-from dashboard.db_utils import db_query
+from dashboard.db_utils import db_query, db_transaction
 from dashboard.agent_guide import build_agent_metadata
 from dashboard.logging_config import get_security_logger
 
@@ -47,7 +47,15 @@ MCP_TOOLS = [
 # Pydantic-Modelle
 # ============================================================
 
+PermissionLevel = Literal["none", "read", "write"]
+
+
+class TokenPermissionUpdate(BaseModel):
+    global_permission: PermissionLevel
+
+
 class TokenCreate(BaseModel):
+    global_permission: PermissionLevel = "none"
     display_name: str
 
 
@@ -110,18 +118,31 @@ async def mcp_create_token(data: TokenCreate, user=Depends(get_admin_user)):
     """Erstellt einen neuen MCP-Token. Plain-Token wird NUR HIER zurueckgegeben."""
     if not data.display_name.strip():
         raise HTTPException(status_code=400, detail="display_name darf nicht leer sein")
-    plain_token, token_id = create_mcp_token(data.display_name.strip(), user["id"])
+    plain_token, token_id = create_mcp_token(data.display_name.strip(), user["id"], data.global_permission)
     security_log.info(
         "MCP_TOKEN_CREATED token_id=%s display_name=%s by=%s",
         token_id, data.display_name.strip(), user["username"],
     )
-    log_change(user, "mcp_token", token_id, "create", {"display_name": data.display_name.strip()})
+    log_change(user, "mcp_token", token_id, "create", {"display_name": data.display_name.strip(), "global_permission": data.global_permission})
     return {
         "id": token_id,
         "display_name": data.display_name.strip(),
         "token": plain_token,
         "message": "Token wird nur EINMAL angezeigt - bitte sicher speichern.",
     }
+
+
+@router.patch("/tokens/{token_id}")
+async def update_token_permission(token_id: int, data: TokenPermissionUpdate, user=Depends(get_admin_user)):
+    with db_transaction() as db:
+        updated = db.execute(
+            "UPDATE mcp_tokens SET global_permission = ? WHERE id = ? AND revoked_at IS NULL",
+            (data.global_permission, token_id),
+        )
+        if not updated.rowcount:
+            raise HTTPException(404, "Token nicht gefunden oder bereits widerrufen")
+    log_change(user, "mcp_token", token_id, "update", {"global_permission": data.global_permission})
+    return {"global_permission": data.global_permission}
 
 
 @router.delete("/tokens/{token_id}")
