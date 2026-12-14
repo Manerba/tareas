@@ -62,6 +62,8 @@ def main():
             project_row = page.locator('[data-row-id="1"]')
             project_row.locator(':scope > .table-row > .expand-icon').click()
             expect(page.locator('.subtask-row')).to_have_count(len(subtasks))
+            # Das Laden kann vor dem Ende der Projektbewegung fertig sein.
+            expect(page.locator('#filterBar')).to_be_hidden()
 
             def settle():
                 page.evaluate('''async () => {
@@ -194,6 +196,7 @@ def main():
             assert page.evaluate('document.documentElement.scrollHeight') == height
             project_row.locator(':scope > .table-row > .expand-icon').click()
             expect(page.locator('.subtask-row')).to_have_count(len(subtasks))
+            expect(page.locator('#filterBar')).to_be_hidden()
 
             # Closing the project and navigating home both restore the ordinary list height.
             expand(128)
@@ -203,6 +206,7 @@ def main():
             assert page.evaluate('document.documentElement.scrollHeight') == height
             project_row.locator(':scope > .table-row > .expand-icon').click()
             expect(page.locator('.subtask-row')).to_have_count(len(subtasks))
+            expect(page.locator('#filterBar')).to_be_hidden()
             settle()
             assert abs(body.bounding_box()['height'] - project_row.bounding_box()['height']) < 2
             expand(128)

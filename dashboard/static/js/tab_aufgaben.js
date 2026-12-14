@@ -628,24 +628,29 @@ function createMarkdownField(containerId, content, options) {
     return editor;
 }
 
-function openProjectView(wrapper, rowTop) {
-    wrapper.classList.add('project-focus');
-    // Nur ein einzeln aufgeklapptes Projekt hat eine sichtbare Ausgangszeile.
-    // Verlinkte Teilaufgaben und Sammelaktionen steuern ihre Position selbst.
-    if (rowTop === undefined || !wrapper.closest('#aufgabenTableContainer')) return;
+function animateProjectRow(wrapper, rowTop, phase) {
+    if (document.body.classList.contains('reduce-task-motion')) return;
 
-    window.scrollTo({ top: 0, left: window.scrollX, behavior: 'instant' });
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
+    // Das Layout und die Scrollposition stehen bereits am Ziel. Die Animation
+    // überbrückt nur den tatsächlichen Abstand, auch am Ende einer kurzen Liste.
     const distance = rowTop - wrapper.getBoundingClientRect().top;
     wrapper.style.setProperty('--project-start-offset', `${distance}px`);
-    wrapper.classList.add('project-opening');
-    const slide = wrapper.getAnimations().find(animation => animation.animationName === 'project-slide-in');
+    wrapper.classList.add(phase);
+    const slide = wrapper.getAnimations().find(animation => animation.animationName?.startsWith('project-slide-'));
     if (slide) {
-        slide.onfinish = () => wrapper.classList.remove('project-opening');
+        slide.onfinish = () => wrapper.classList.remove(phase);
     } else {
-        wrapper.classList.remove('project-opening');
+        wrapper.classList.remove(phase);
     }
+}
+
+function openProjectView(wrapper, rowTop) {
+    wrapper.classList.remove('project-closing');
+    wrapper.classList.add('project-focus');
+    // Verlinkte Teilaufgaben und Sammelaktionen steuern ihre Position selbst.
+    if (rowTop === undefined || !wrapper.closest('#aufgabenTableContainer')) return;
+    window.scrollTo({ top: 0, left: window.scrollX, behavior: 'instant' });
+    animateProjectRow(wrapper, rowTop, 'project-opening');
 }
 
 async function onTaskRowExpanded(rowId, detailElement, rowTop) {
@@ -666,7 +671,7 @@ async function onTaskRowExpanded(rowId, detailElement, rowTop) {
         // Auch bei gesammelt geoeffneten Zeilen bleibt genau ein Projekt sichtbar.
         wrapper.parentElement.querySelectorAll(':scope > .project-focus').forEach(other => {
             if (other === wrapper) return;
-            other.classList.remove('project-focus', 'project-opening', 'expanded');
+            other.classList.remove('project-focus', 'project-opening', 'project-closing', 'expanded');
             deactivateInlineEditing(other.dataset.rowId);
         });
         openProjectView(wrapper, rowTop);
@@ -843,10 +848,23 @@ async function onTaskRowExpanded(rowId, detailElement, rowTop) {
     }
 }
 
-function onTaskRowCollapsed(rowId, wrapper) {
+function onTaskRowCollapsed(rowId, wrapper, rowTop) {
+    const interrupted = wrapper?.classList.contains('project-opening');
     wrapper?.classList.remove('project-opening');
     deactivateInlineEditing(rowId);
     updateExpandAllButton();
+    if (rowTop === undefined || !wrapper.classList.contains('project-focus')) return;
+
+    // Die Leisten direkt messen, bevor der ResizeObserver den Sticky-Abstand aktualisiert.
+    const table = wrapper.closest('#aufgabenTableContainer');
+    const bars = [document.querySelector('.main-app > .header'), document.getElementById('filterBar'),
+        table?.querySelector(':scope > .table-header')];
+    const visibleTop = bars.reduce((height, bar) => height + (bar?.getBoundingClientRect().height || 0), 0);
+    const targetTop = Math.max(rowTop, visibleTop + 4);
+    const top = window.scrollY + wrapper.getBoundingClientRect().top - targetTop;
+    window.scrollTo({ top, left: window.scrollX, behavior: 'instant' });
+    if (table && !interrupted) animateProjectRow(wrapper, rowTop, 'project-closing');
+    return true;
 }
 
 /**

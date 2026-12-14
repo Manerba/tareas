@@ -1,6 +1,10 @@
 # Changelog
 
 Zeitstempel;Version;Kategorie;Beschreibung
+14.12.2026 15:24;0.0.1+159;Aenderung;Beim Öffnen eines Projekts klappt der Detailbereich in den ersten 250 ms auf, während Filterleiste und Tabellenkopf ausblenden. Anschließend gleitet das geöffnete Projekt in 250 ms nach oben.
+14.12.2026 14:07;0.0.1+158;Aenderung;Beim Öffnen eines Projekts blenden Filterleiste und Tabellenkopf 250 ms aus, dann gleitet die Zeile 250 ms nach oben. Beim Schließen läuft die Animation in umgekehrter Reihenfolge.
+14.12.2026 14:01;0.0.1+157;Aenderung;Zeilenanimationen für Projekte und Teilaufgaben im Zahnradmenü pro Browser einschalten, ausschalten oder der angezeigten Systemvorgabe folgen.
+14.12.2026 13:38;0.0.1+156;Aenderung;Beim Öffnen eines Projekts gleitet die Zeile in einer Sekunde unter den Seitenkopf. Filterleiste und Tabellenkopf blenden gleichzeitig aus.
 14.12.2026 10:51;0.0.1+155;Aenderung;Aufwärtspfeil und Schatten im Tabellenkopf zeigen die Scrollposition an. Beim Aufklappen gleitet das Projekt in 250 ms unter den Seitenkopf, während Filterleiste und Tabellenkopf ausblenden. Bei reduzierter Bewegung erfolgt der Wechsel direkt.
 14.12.2026 10:36;0.0.1+154;Aenderung;Beide Projekt-Trenngriffe verschieben bei minimaler Verlaufsbreite den anderen Trenngriff mit, bis auch die gegenüberliegende Außenspalte ihre Mindestbreite erreicht.
 14.12.2026 10:24;0.0.1+153;Feature;Erfolgreiche MCP-Lesewerkzeuge mit Token und Ziel im Admin-Audit erfassen. Projekt-Handoffs zwischen Beschreibung und Dateiablage mit zwei verstellbaren Trennlinien anzeigen.

@@ -59,6 +59,8 @@
   "settings.mailNotifications": "Notificaciones por correo",
   "settings.restart": "Reiniciar Dashboard",
   "settings.language": "Idioma",
+  "settings.taskMotion": "Animaciones de filas",
+  "settings.systemMotion": "Sistema ({status})",
   "settings.colorScheme": "Esquema de color",
   "settings.scheme.light": "Claro",
   "settings.scheme.dark": "Oscuro",

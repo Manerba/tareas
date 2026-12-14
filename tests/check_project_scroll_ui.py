@@ -87,34 +87,53 @@ def main():
             project = page.locator('[data-row-id="25"]')
             project.evaluate('el => el.scrollIntoView({block: "center"})')
             settle()
-            motion = project.evaluate('''wrapper => {
-                const bars = [document.querySelector('#filterBar'),
-                    document.querySelector('#aufgabenTableContainer > .table-header')];
-                const top = () => wrapper.getBoundingClientRect().top;
-                const before = top();
-                wrapper.querySelector('.expand-icon').click();
-                const animations = [wrapper, ...bars].map(el =>
-                    el.getAnimations().find(animation => animation.animationName?.startsWith('project-')));
-                const durations = animations.map(animation => animation.effect.getTiming().duration);
-                for (const animation of animations) {
-                    animation.pause();
-                    animation.currentTime = 0;
-                }
-                const start = top();
-                for (const animation of animations) animation.currentTime = 125;
-                const middle = top();
-                const opacity = bars.map(el => Number(getComputedStyle(el).opacity));
-                for (const animation of animations) animation.play();
-                return {before, start, middle, opacity, durations};
-            }''')
-            assert motion['durations'] == [250, 250, 250], motion
-            assert abs(motion['before'] - motion['start']) < 1, motion
-            assert all(abs(value - 0.5) < 0.01 for value in motion['opacity']), motion
-            expect(page.locator('#filterBar')).to_be_hidden()
-            end = project.bounding_box()['y']
-            assert abs(end - page.locator('.main-app > .header').bounding_box()['height'] - 4) < 1, end
-            assert abs(motion['middle'] - (motion['before'] + end) / 2) < 1, motion
-            project.locator(':scope > .table-row > .expand-icon').click()
+            def sample_motion():
+                return project.evaluate('''wrapper => {
+                    const detail = wrapper.querySelector(':scope > .table-row-detail');
+                    const bars = [document.querySelector('#filterBar'),
+                        document.querySelector('#aufgabenTableContainer > .table-header')];
+                    const top = () => wrapper.getBoundingClientRect().top;
+                    const before = top();
+                    wrapper.querySelector('.expand-icon').click();
+                    const elements = [wrapper, ...bars];
+                    if (wrapper.classList.contains('expanded')) elements.push(detail);
+                    const animations = elements.map(el =>
+                        el.getAnimations().find(animation => animation.animationName?.startsWith('project-')));
+                    const durations = animations.map(animation => animation.effect.getTiming().duration);
+                    for (const animation of animations) animation.pause();
+                    const samples = [0, 125, 250, 375, 500].map(time => {
+                        for (const animation of animations) animation.currentTime = time;
+                        const rect = detail.getBoundingClientRect();
+                        return {top: top(), detailOffset: rect.top - top(), detailHeight: rect.height,
+                            opacity: bars.map(el => Number(getComputedStyle(el).opacity))};
+                    });
+                    for (const animation of animations) animation.finish();
+                    return {before, durations, samples};
+                }''')
+
+            for opening in (True, False):
+                motion = sample_motion()
+                assert motion['durations'] == [500] * (4 if opening else 3), motion
+                samples = motion['samples']
+                start, end = samples[0]['top'], samples[-1]['top']
+                assert abs(motion['before'] - start) < 1, motion
+                assert (end < start if opening else end > start), motion
+                halfway = (start + end) / 2
+                positions = [start, start, start, halfway, end] if opening else [start, halfway, end, end, end]
+                opacity = [1, 0.5, 0, 0, 0] if opening else [0, 0, 0, 0.5, 1]
+                for sample, y, alpha in zip(samples, positions, opacity):
+                    assert abs(sample['top'] - y) < 1, motion
+                    assert all(abs(value - alpha) < 0.01 for value in sample['opacity']), motion
+                expect(page.locator('.project-opening, .project-closing')).to_have_count(0)
+                assert abs(project.bounding_box()['y'] - end) < 1, motion
+                if opening:
+                    assert all(abs(s['detailOffset'] - samples[0]['detailOffset']) < 1 for s in samples), motion
+                    heights = [s['detailHeight'] for s in samples]
+                    assert heights[0] == 0 and heights[2] > 0, heights
+                    assert abs(heights[1] - heights[2] / 2) < 1, heights
+                    assert heights[2] == heights[3] == heights[4], heights
+                    expect(page.locator('#filterBar')).to_be_hidden()
+                    assert abs(end - page.locator('.main-app > .header').bounding_box()['height'] - 4) < 1, end
 
             # An interrupted opening must restore the list immediately.
             project.evaluate('''wrapper => {
@@ -125,11 +144,39 @@ def main():
             expect(page.locator('.project-opening')).to_have_count(0)
             expect(page.locator('#filterBar')).to_be_visible()
             page.emulate_media(reduced_motion='reduce')
+            setting = page.locator('#taskMotion')
+            expect(setting.locator('option[value="system"]')).to_have_text('System (Aus)')
             project.evaluate("wrapper => wrapper.querySelector('.expand-icon').click()")
             expect(page.locator('.project-opening')).to_have_count(0)
             assert page.locator('#filterBar').is_hidden()
             project.locator(':scope > .table-row > .expand-icon').click()
+
+            # Explicit opt-in overrides reduced motion for both kinds of rows and survives reload.
+            page.locator('#settingsBtn').click()
+            setting.select_option('on')
+            page.reload()
+            expect(setting).to_have_value('on')
+            expect(project).to_be_visible()
+            project.evaluate('el => el.scrollIntoView({block: "center"})')
+            project.locator(':scope > .table-row > .expand-icon').click()
+            expect(page.locator('.project-opening')).to_have_count(1)
+            expect(page.locator('#filterBar')).to_be_hidden()
+            expect(page.locator('#subtaskContainer_25 .subtask-row')).to_have_count(len(subtasks))
+            transitions = page.evaluate('''() => {
+                toggleSubTaskDetail(25, 101);
+                return document.querySelector('[data-subtask-detail-id="101"] .subtask-detail-reveal')
+                    .getAnimations().map(anim => anim.transitionProperty);
+            }''')
+            assert 'opacity' in transitions and 'grid-template-rows' in transitions, transitions
+            project.locator(':scope > .table-row > .expand-icon').click()
+            expect(page.locator('.project-closing')).to_have_count(0)
             page.emulate_media(reduced_motion='no-preference')
+            page.locator('#settingsBtn').click()
+            expect(setting.locator('option[value="system"]')).to_have_text('System (An)')
+            setting.select_option('off')
+            expect(page.locator('body.reduce-task-motion')).to_have_count(1)
+            setting.select_option('system')
+            page.locator('#settingsBtn').click()
             page.evaluate('window.scrollTo(0, 0)')
 
             def check_collapse(task_id):
@@ -142,6 +189,7 @@ def main():
                 box = icon.bounding_box()
                 # A physical click cannot auto-scroll the row after the collapse.
                 page.mouse.click(box['x'] + box['width']/2, box['y'] + box['height']/2)
+                expect(page.locator('.project-closing')).to_have_count(0)
                 expect(page.locator('#filterBar')).to_be_visible()
                 settle()
                 metrics = page.evaluate('''id => {

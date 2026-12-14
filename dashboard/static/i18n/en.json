@@ -59,6 +59,8 @@
   "settings.mailNotifications": "Mail Notifications",
   "settings.restart": "Restart Dashboard",
   "settings.language": "Language",
+  "settings.taskMotion": "Row animations",
+  "settings.systemMotion": "System ({status})",
   "settings.colorScheme": "Color Scheme",
   "settings.scheme.light": "Light",
   "settings.scheme.dark": "Dark",

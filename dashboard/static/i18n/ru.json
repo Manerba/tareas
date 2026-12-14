@@ -59,6 +59,8 @@
   "settings.mailNotifications": "Уведомления по почте",
   "settings.restart": "Перезапустить панель",
   "settings.language": "Язык",
+  "settings.taskMotion": "Анимация строк",
+  "settings.systemMotion": "Система ({status})",
   "settings.colorScheme": "Цветовая схема",
   "settings.scheme.light": "Светлая",
   "settings.scheme.dark": "Темная",

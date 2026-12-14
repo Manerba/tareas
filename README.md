@@ -98,6 +98,10 @@ header returns to the task list. The column headings stay visible below the
 header and filter bar while scrolling, including when the filters wrap onto
 multiple lines.
 
+**Settings → Row animations** controls the transitions for projects and subtasks.
+The default **System** option shows whether your browser currently allows motion.
+Choose **On** or **Off** to override it in this browser.
+
 Start the search field with **#**, for example **#123**, to find that exact task,
 subtask or handoff ID. Names, descriptions, note text and note IDs are excluded
 in this mode. Subtask and handoff matches appear as links on the containing

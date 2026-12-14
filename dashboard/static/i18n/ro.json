@@ -59,6 +59,8 @@
   "settings.mailNotifications": "Notificari email",
   "settings.restart": "Repornire Dashboard",
   "settings.language": "Limba",
+  "settings.taskMotion": "Animații pentru rânduri",
+  "settings.systemMotion": "Sistem ({status})",
   "settings.colorScheme": "Schema de culori",
   "settings.scheme.light": "Luminos",
   "settings.scheme.dark": "Intunecat",

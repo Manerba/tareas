@@ -27,21 +27,44 @@
 
 /* Beim Öffnen liegen beide Leisten über der bereits neu angeordneten Tabelle. */
 .main-app {
-    --project-open-animation: 250ms ease-in-out both;
+    --project-animation: 500ms ease-in-out both;
 }
 
 .project-opening.expanded {
-    animation: project-slide-in var(--project-open-animation);
+    animation: project-slide-in var(--project-animation);
+}
+
+.project-opening.expanded > .table-row-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    overflow: hidden;
+    animation: project-details-in var(--project-animation);
+}
+
+.project-closing {
+    animation: project-slide-back var(--project-animation);
 }
 
 @keyframes project-slide-in {
-    from { transform: translateY(var(--project-start-offset)); }
+    from, 50% { transform: translateY(var(--project-start-offset)); }
     to { transform: translateY(0); }
+}
+
+/* Die Zielhöhe folgt auch während des Aufklappens nachgeladenen Teilaufgaben. */
+@keyframes project-details-in {
+    from { grid-template-rows: minmax(0, 0fr); }
+    50%, to { grid-template-rows: minmax(0, 1fr); }
+}
+
+@keyframes project-slide-back {
+    from { transform: translateY(var(--project-start-offset)); }
+    50%, to { transform: translateY(0); }
 }
 
 @keyframes project-bars-out {
     from { opacity: 1; }
-    to { opacity: 0; }
+    50%, to { opacity: 0; }
 }
 
 .main-app:has(#aufgabenTableContainer > .table-body > .project-opening.expanded) > .filter-bar,
@@ -49,7 +72,16 @@
     position: fixed;
     inset-inline: var(--content-inset, 0px);
     pointer-events: none;
-    animation: project-bars-out var(--project-open-animation);
+    animation: project-bars-out var(--project-animation);
+}
+
+/* Die Liste belegt beim Schließen bereits ihren Platz. Erst nach der
+   Bewegung der Projektzeile werden die übrigen Zeilen und Leisten sichtbar. */
+.main-app:has(#aufgabenTableContainer > .table-body > .project-closing) > .filter-bar,
+#aufgabenTableContainer > .table-header:has(+ .table-body > .project-closing),
+#aufgabenTableContainer > .table-body:has(> .project-closing) > .table-row-wrapper:not(.project-closing) {
+    animation: project-bars-out var(--project-animation) reverse;
+    pointer-events: none;
 }
 
 /* Projektansicht: Beim Zuklappen oder Neuladen erscheint die Liste wieder. */
@@ -628,11 +660,21 @@
     transition: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .subtask-detail-reveal,
-    .subtask-expand-icon {
-        transition: none;
-    }
+.task-motion-setting {
+    flex-wrap: wrap;
+    width: max-content;
+    max-width: calc(100vw - 44px);
+}
+
+.task-motion-setting select {
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+}
+
+.reduce-task-motion .subtask-detail-reveal,
+.reduce-task-motion .subtask-expand-icon,
+.reduce-task-motion #aufgabenTableContainer .expand-icon {
+    transition: none;
 }
 
 .subtask-detail-content {

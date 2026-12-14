@@ -79,6 +79,7 @@ const tabDOMCache = {};
 document.addEventListener('DOMContentLoaded', function() {
     initTheme();
     initEventListeners();
+    initTaskMotion();
     initTaskTableHeaderOffset();
 
     // Admin-Mode Guard: Tabs nur in der Haupt-App initialisieren
@@ -87,6 +88,29 @@ document.addEventListener('DOMContentLoaded', function() {
         initTabs();
     }
 });
+
+function initTaskMotion() {
+    const select = document.getElementById('taskMotion');
+    if (!select) return;
+    const key = 'tareas-task-motion';
+    const system = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const saved = localStorage.getItem(key);
+    if (saved === 'on' || saved === 'off') select.value = saved;
+
+    function apply() {
+        const status = system.matches ? t('common.off') : t('common.on');
+        select.options[0].textContent = t('settings.systemMotion', { status });
+        const reduce = select.value === 'system' ? system.matches : select.value === 'off';
+        document.body.classList.toggle('reduce-task-motion', reduce);
+    }
+
+    select.addEventListener('change', () => {
+        apply();
+        localStorage.setItem(key, select.value);
+    });
+    system.addEventListener('change', apply);
+    apply();
+}
 
 function initTaskTableHeaderOffset() {
     if (!document.body.classList.contains('main-app')) return;
