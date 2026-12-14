@@ -667,9 +667,13 @@ async function onTaskRowExpanded(rowId, detailElement, rowTop) {
 
     if (row.task_type === 'projekt') {
         const wrapper = detailElement.closest('.table-row-wrapper');
-        wrapper.parentElement.style.removeProperty('--project-scroll-min-height');
+        const rows = wrapper.parentElement;
+        // Vor dem Ausblenden der Liste sichern. Verknüpfte Projekte teilen
+        // sich die Rückkehrposition, bis die Liste wieder sichtbar ist.
+        rows._listScrollPosition ??= { top: window.scrollY, left: window.scrollX };
+        rows.style.removeProperty('--project-scroll-min-height');
         // Auch bei gesammelt geoeffneten Zeilen bleibt genau ein Projekt sichtbar.
-        wrapper.parentElement.querySelectorAll(':scope > .project-focus').forEach(other => {
+        rows.querySelectorAll(':scope > .project-focus').forEach(other => {
             if (other === wrapper) return;
             other.classList.remove('project-focus', 'project-opening', 'project-closing', 'expanded');
             deactivateInlineEditing(other.dataset.rowId);
@@ -853,17 +857,18 @@ function onTaskRowCollapsed(rowId, wrapper, rowTop) {
     wrapper?.classList.remove('project-opening');
     deactivateInlineEditing(rowId);
     updateExpandAllButton();
-    if (rowTop === undefined || !wrapper.classList.contains('project-focus')) return;
+    if (!wrapper?.classList.contains('project-focus')) return;
+    wrapper.classList.remove('project-focus');
+    const rows = wrapper.parentElement;
+    const position = rows._listScrollPosition;
+    delete rows._listScrollPosition;
+    if (!position) return;
 
-    // Die Leisten direkt messen, bevor der ResizeObserver den Sticky-Abstand aktualisiert.
-    const table = wrapper.closest('#aufgabenTableContainer');
-    const bars = [document.querySelector('.main-app > .header'), document.getElementById('filterBar'),
-        table?.querySelector(':scope > .table-header')];
-    const visibleTop = bars.reduce((height, bar) => height + (bar?.getBoundingClientRect().height || 0), 0);
-    const targetTop = Math.max(rowTop, visibleTop + 4);
-    const top = window.scrollY + wrapper.getBoundingClientRect().top - targetTop;
-    window.scrollTo({ top, left: window.scrollX, behavior: 'instant' });
-    if (table && !interrupted) animateProjectRow(wrapper, rowTop, 'project-closing');
+    // Die Animation endet an der ursprünglichen Position der Projektzeile.
+    window.scrollTo({ ...position, behavior: 'instant' });
+    if (rowTop !== undefined && !interrupted && wrapper.closest('#aufgabenTableContainer')) {
+        animateProjectRow(wrapper, rowTop, 'project-closing');
+    }
     return true;
 }
 

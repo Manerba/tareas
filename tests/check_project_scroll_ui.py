@@ -1,4 +1,4 @@
-"""Browserpruefung: Fester Tabellenkopf und sichtbare Projektzeilen beim Zuklappen.
+"""Browserpruefung: Fester Tabellenkopf und Rueckkehr zur vorherigen Listenposition.
 
 Nutzt lokale Assets, gemockte APIs und die optionale Playwright-Installation.
 """
@@ -79,14 +79,56 @@ def main():
                 assert max(sample['scrollY'] for sample in samples) > 400, (width, samples)
                 assert max(sample['top'] for sample in samples) - min(sample['top'] for sample in samples) < 1, (width, samples)
                 assert all(abs(sample['top'] - sample['filterBottom']) < 1 for sample in samples), (width, samples)
-                assert all(s['arrow'] == s['shadow'] == (s['scrollY'] > 0) for s in samples), (width, samples)
+                assert all(not s['arrow'] and s['shadow'] == (s['scrollY'] > 0) for s in samples), (width, samples)
+
+            def wheel(delta, target):
+                page.mouse.wheel(0, delta)
+                page.wait_for_function('y => Math.abs(scrollY - y) < 1', arg=target)
+                settle()
+
+            def row_under_header():
+                return page.evaluate('''() => {
+                    const bottom = document.querySelector('#aufgabenTableContainer > .table-header').getBoundingClientRect().bottom;
+                    const rows = [...document.querySelectorAll('#aufgabenTableContainer > .table-body > .table-row-wrapper')];
+                    const index = rows.findIndex(row => row.getBoundingClientRect().bottom > bottom);
+                    const rect = rows[index].getBoundingClientRect();
+                    return {index, top: rect.top - bottom, height: rect.height};
+                }''')
 
             check_sticky_header()
+            page.mouse.move(width / 2, height / 2)
+            first = row_under_header()
+            assert first['index'] == 0 and first['top'] >= 0, first
+            # Two regular 50px rows per wheel tick. The preceding row stays half visible.
+            for delta, y, index in [(100, 100, 1), (100, 200, 3), (-100, 100, 1)]:
+                wheel(delta, y)
+                row = row_under_header()
+                assert row['index'] == index and abs(row['top'] + row['height']/2) < 1, row
+            wheel(-100, 0)
+            assert row_under_header() == first
+            # Even after hitting the upper limit, small touchpad-like deltas
+            # retain their pixel distance.
+            page.mouse.wheel(0, -100)
+            settle()
+            wheel(7, 7)
+            assert abs(row_under_header()['top'] - first['top'] + 7) < 1
+            wheel(-7, 0)
+            assert row_under_header() == first
+            wheel(100, 100)
+            wheel(900, 1000)
 
             # Inspect the actual CSS animations at a fixed point, independent of frame rate.
             project = page.locator('[data-row-id="25"]')
-            project.evaluate('el => el.scrollIntoView({block: "center"})')
-            settle()
+            original_top = project.bounding_box()['y']
+            original_row = row_under_header()
+            assert abs(original_row['top'] + original_row['height']/2) < 1, original_row
+
+            def check_return():
+                settle()
+                assert page.evaluate('scrollY') == 1000
+                assert row_under_header() == original_row
+                assert abs(project.bounding_box()['y'] - original_top) < 1
+
             def sample_motion():
                 return project.evaluate('''wrapper => {
                     const detail = wrapper.querySelector(':scope > .table-row-detail');
@@ -135,6 +177,14 @@ def main():
                     expect(page.locator('#filterBar')).to_be_hidden()
                     assert abs(end - page.locator('.main-app > .header').bounding_box()['height'] - 4) < 1, end
 
+            # Closing returns to the same partial row, including its wheel offset.
+            check_return()
+            wheel(100, 1100)
+            row = row_under_header()
+            assert row['index'] == original_row['index'] + 2 and row['top'] == original_row['top'], row
+            wheel(-100, 1000)
+            check_return()
+
             # An interrupted opening must restore the list immediately.
             project.evaluate('''wrapper => {
                 const icon = wrapper.querySelector('.expand-icon');
@@ -143,6 +193,7 @@ def main():
             }''')
             expect(page.locator('.project-opening')).to_have_count(0)
             expect(page.locator('#filterBar')).to_be_visible()
+            check_return()
             page.emulate_media(reduced_motion='reduce')
             setting = page.locator('#taskMotion')
             expect(setting.locator('option[value="system"]')).to_have_text('System (Aus)')
@@ -150,6 +201,18 @@ def main():
             expect(page.locator('.project-opening')).to_have_count(0)
             assert page.locator('#filterBar').is_hidden()
             project.locator(':scope > .table-row > .expand-icon').click()
+            check_return()
+
+            # Scrolling within the project and following another project link
+            # must leave the original list position intact.
+            project.locator(':scope > .table-row > .expand-icon').click()
+            expect(page.locator('#subtaskContainer_25 .subtask-row')).to_have_count(len(subtasks))
+            wheel(100, 100)
+            page.evaluate('openLinkedProject(24)')
+            page.locator('[data-row-id="24"] > .table-row > .expand-icon').click()
+            check_return()
+            wheel(-1000, 0)
+            assert row_under_header() == first
 
             # Explicit opt-in overrides reduced motion for both kinds of rows and survives reload.
             page.locator('#settingsBtn').click()
@@ -181,6 +244,11 @@ def main():
 
             def check_collapse(task_id):
                 icon = page.locator(f'[data-row-id="{task_id}"] > .table-row > .expand-icon')
+                icon.evaluate('el => el.scrollIntoView({block: "center"})')
+                settle()
+                original_y = page.evaluate('scrollY')
+                original_icon_top = icon.bounding_box()['y']
+                first_visible = row_under_header()
                 icon.click()
                 expect(page.locator(f'#subtaskContainer_{task_id} .subtask-row')).to_have_count(len(subtasks))
                 expect(page.locator('#filterBar')).to_be_hidden()
@@ -198,13 +266,14 @@ def main():
                     const headers = ['.main-app > .header', '#filterBar', '#aufgabenTableContainer > .table-header']
                         .map(selector => document.querySelector(selector).getBoundingClientRect());
                     return {top: row.top, bottom: row.bottom, visibleTop: Math.max(...headers.map(rect => rect.bottom)),
-                        filterHeight: headers[1].height, scrollY, maxScroll: document.documentElement.scrollHeight - innerHeight};
+                        filterHeight: headers[1].height, scrollY};
                 }''', str(task_id))
-                context = (width, task_id, metrics)
+                context = (width, task_id, original_y, metrics)
+                assert abs(metrics['scrollY'] - original_y) < 1, context
+                assert abs(icon.bounding_box()['y'] - original_icon_top) < 1, context
+                assert row_under_header() == first_visible, context
                 assert metrics['top'] >= metrics['visibleTop'] + 3, context
                 assert metrics['bottom'] <= height, context
-                if metrics['scrollY'] < metrics['maxScroll'] - 1:
-                    assert metrics['top'] <= metrics['visibleTop'] + 6, context
                 return metrics
 
             # Top, middle and last project, including repeated return from the focused view.
@@ -234,7 +303,7 @@ def main():
             assert errors == [], errors
             page.close()
         browser.close()
-    print('Project scroll checks passed: stationary header from the first scroll step, viewport resizing, first/middle/last rows, repeated collapse, wrapped filters, sorting, filtering and short lists at two viewport sizes.')
+    print('Project scroll checks passed: sticky header, half-row wheel hint, fine scrolling, viewport resizing, first/middle/last rows, repeated collapse, wrapped filters, sorting, filtering and short lists at two viewport sizes.')
 
 
 if __name__ == '__main__':

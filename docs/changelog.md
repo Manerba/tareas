@@ -1,6 +1,8 @@
 # Changelog
 
 Zeitstempel;Version;Kategorie;Beschreibung
+14.12.2026 16:33;0.0.1+161;Aenderung;Beim Zuklappen eines Projekts kehrt die Aufgabenliste zur vorherigen Scrollposition zurück. Auch eine halb sichtbare Zeile bleibt an derselben Stelle.
+14.12.2026 15:43;0.0.1+160;Aenderung;Beim Scrollen um ganze Zeilen mit dem Mausrad bleibt die vorherige Zeile zur Hälfte sichtbar. Am Listenanfang steht die erste Zeile wieder vollständig unter dem Tabellenkopf. Der Pfeil entfällt, der Schatten bleibt.
 14.12.2026 15:24;0.0.1+159;Aenderung;Beim Öffnen eines Projekts klappt der Detailbereich in den ersten 250 ms auf, während Filterleiste und Tabellenkopf ausblenden. Anschließend gleitet das geöffnete Projekt in 250 ms nach oben.
 14.12.2026 14:07;0.0.1+158;Aenderung;Beim Öffnen eines Projekts blenden Filterleiste und Tabellenkopf 250 ms aus, dann gleitet die Zeile 250 ms nach oben. Beim Schließen läuft die Animation in umgekehrter Reihenfolge.
 14.12.2026 14:01;0.0.1+157;Aenderung;Zeilenanimationen für Projekte und Teilaufgaben im Zahnradmenü pro Browser einschalten, ausschalten oder der angezeigten Systemvorgabe folgen.

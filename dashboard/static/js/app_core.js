@@ -128,8 +128,56 @@ function initTaskTableHeaderOffset() {
     observer.observe(filterBar);
     updateOffset();
 
+    initTaskListScrollHint();
+}
+
+function initTaskListScrollHint() {
+    // Beim passiven wheel-Event kann scrollY bereits die neue Position enthalten.
+    let lastY = window.scrollY;
+    let wheelDelta = 0;
+    let hint = null;
+    window.addEventListener('wheel', event => {
+        wheelDelta = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL &&
+            !event.ctrlKey && !event.shiftKey && !event.defaultPrevented ? event.deltaY : 0;
+    }, { passive: true });
+
+    function measureHint(start, delta) {
+        const rows = document.querySelector('#aufgabenTableContainer > .table-body');
+        const first = rows?.firstElementChild;
+        if (!first?.nextElementSibling) return null;
+
+        // Nur eingreifen, wenn die Liste bündig steht und das Rad ganze Zeilen
+        // weiterfährt. Feinere Schritte schneiden die Zeile von selbst an.
+        const rect = first.getBoundingClientRect();
+        const step = first.nextElementSibling.getBoundingClientRect().top - rect.top;
+        const aligned = pixels => Math.abs(pixels - Math.round(pixels / step) * step) < 1;
+        if (step <= 0 || Math.abs(delta) < step - 1 || !aligned(delta) || !aligned(start)) return null;
+        if (rows.querySelector(':scope > .expanded')) return null;
+        return { rows, step, half: rect.height / 2, start };
+    }
+
     const updateScrollHint = () => {
-        document.body.classList.toggle('task-list-scrolled', window.scrollY > 0);
+        const y = Math.max(0, window.scrollY);
+        if (!hint?.rows.isConnected && wheelDelta * (y - lastY) > 0) {
+            hint = measureHint(lastY, wheelDelta);
+        }
+        wheelDelta = 0;
+        lastY = y;
+        document.body.classList.toggle('task-list-scrolled', y > 0);
+        if (!hint) return;
+        // Scrollen im Projekt darf den Versatz der ausgeblendeten Liste nicht ändern.
+        if (hint.rows.isConnected && hint.rows._listScrollPosition) return;
+        if (!y || !hint.rows.isConnected) {
+            hint.rows.style.removeProperty('--task-scroll-hint');
+            hint = null;
+            return;
+        }
+        // Auch nach dem Zuklappen mitten in der Liste den Versatz einmalig
+        // aufbauen und erst am Listenanfang wieder abbauen.
+        const distance = Math.min(y, Math.abs(y - hint.start));
+        if (distance >= hint.step) hint.start = 0;
+        const offset = hint.half * Math.min(1, distance / hint.step);
+        hint.rows.style.setProperty('--task-scroll-hint', offset + 'px');
     };
     window.addEventListener('scroll', updateScrollHint, { passive: true });
     updateScrollHint();

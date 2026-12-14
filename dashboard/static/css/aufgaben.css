@@ -15,14 +15,9 @@
     box-shadow: var(--shadow-md);
 }
 
-.task-list-scrolled #aufgabenTableContainer > .table-header > .header-expand::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    margin-top: 4px;
-    border-top: 2px solid currentColor;
-    border-left: 2px solid currentColor;
-    transform: rotate(45deg);
+/* Der Versatz gehört nur zur Liste, auch beim Wechsel in die Projektansicht. */
+#aufgabenTableContainer > .table-body:not(:has(> .project-focus.expanded)) {
+    padding-top: var(--task-scroll-hint, 0px);
 }
 
 /* Beim Öffnen liegen beide Leisten über der bereits neu angeordneten Tabelle. */

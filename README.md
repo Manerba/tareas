@@ -111,9 +111,9 @@ invalid ID returns no matches. Without `#`, the usual name/description filter
 continues to apply.
 
 Expanding a project shows its row and details while hiding the other list rows
-and the main table header and filter bar. Collapsing it restores the list and
-filter bar with the current filters and sort order. The subtask table header
-stays visible within the project.
+and the main table header and filter bar. Collapsing it returns you to the
+same scroll position in the list, with the current filters and sort order.
+The subtask table header stays visible within the project.
 
 Expand a subtask and choose **Projekt verknüpfen** to attach an existing project
 or create a child project. Each subtask can have one child project. Its progress
