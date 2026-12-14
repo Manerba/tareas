@@ -179,6 +179,21 @@ class TaskPermissionsTests(unittest.TestCase):
         self.ok("POST", f"/api/tasks/{self.project}/subtasks", {"name": "Allowed"})
         mcp_server.create_subtask(self.project, "Allowed MCP")
 
+    def test_mcp_assignment_grants_only_the_target_subtask_until_reassigned(self):
+        target = self.users["outsider"]["id"]
+        self.assertEqual(mcp_server.assign_subtask(self.subtask, target), {"ok": True})
+        self.login("outsider")
+        self.assertEqual(mcp_server.get_subtask(self.subtask)["assigned_to"], target)
+        with self.assertRaises(ToolError):
+            mcp_server.get_subtask(self.second)
+        with self.assertRaises(ToolError):
+            mcp_server.assign_subtask(self.subtask, self.users["editor"]["id"])
+        self.login("admin")
+        mcp_server.assign_subtask(self.subtask, self.users["editor"]["id"])
+        self.login("outsider")
+        with self.assertRaises(ToolError):
+            mcp_server.get_subtask(self.subtask)
+
     def test_read_only_users_can_read_inherited_content_but_no_write_paths(self):
         self.login("reader")
         self.assertEqual({r["id"] for r in self.ok("GET", "/api/tasks")["items"]}, {self.task, self.project})

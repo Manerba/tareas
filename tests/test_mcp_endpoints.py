@@ -148,6 +148,119 @@ class MCPEndpointTests(unittest.TestCase):
         self.assertTrue(logs)
         self.assertTrue(all(row['actor_type'] == 'mcp' and row['actor_user_id'] == self.users['owner'] for row in logs))
 
+    def test_subtask_assignments_on_both_ports(self):
+        with closing(database.get_db()) as db, db:
+            target = db.execute("INSERT INTO users (username, password_hash) VALUES ('colleague', 'unused')").lastrowid
+            inactive = db.execute(
+                "INSERT INTO users (username, password_hash, is_active) VALUES ('inactive', 'unused', 0)"
+            ).lastrowid
+        for app, port in ((legacy_app, 8504), (dedicated_app, 8506)):
+            with self.subTest(port=port), TestClient(app, base_url=f'http://tareas.test:{port}') as client:
+                owner = self.initialize(client)
+                users = self.call(client, owner, 'list_users')
+                users = users['result'] if isinstance(users, dict) else users
+                self.assertIn(target, [u['id'] for u in users])
+                self.assertNotIn(inactive, [u['id'] for u in users])
+                create = {'project_id': self.project, 'name': 'Review'}
+                subtask = self.call(client, owner, 'create_subtask', {**create, 'assigned_to': target})
+                self.assertEqual(subtask['assigned_to'], target)
+                key = {'subtask_id': subtask['id']}
+                reader = self.initialize(client, 'reader')
+                for tool, field in [('assign_subtask', 'user_id'), ('update_subtask', 'assigned_to')]:
+                    denied = self.call(client, reader, tool, {**key, field: 0}, error=True)
+                    self.assertEqual(denied['structuredContent']['code'], 'permission_denied')
+                for uid in (inactive, 999999, -1, True):
+                    for tool, args, field in [
+                        ('create_subtask', create, 'assigned_to'),
+                        ('update_subtask', {**key, 'name': 'Wrong'}, 'assigned_to'),
+                        ('assign_subtask', key, 'user_id'),
+                    ]:
+                        error = self.call(client, owner, tool, {**args, field: uid}, error=True)
+                        self.assertEqual(error['structuredContent']['code'], 'invalid_assignee')
+                        self.assertEqual(error['structuredContent']['field'], field)
+                other = self.users['reader']
+                result = self.call(client, owner, 'assign_subtask', {
+                    **key, 'user_id': other, 'reason': 'Review delegated',
+                })
+                self.assertEqual(result, {'ok': True})
+                saved = self.call(client, owner, 'get_subtask', key)
+                self.assertEqual((saved['assigned_to'], saved['name']), (other, 'Review'))
+                self.call(client, owner, 'update_subtask', {**key, 'assigned_to': 0})
+                self.assertIsNone(self.call(client, owner, 'get_subtask', key)['assigned_to'])
+                with closing(database.get_db()) as db:
+                    changes = db.execute(
+                        "SELECT actor_user_id, changes_json, reason FROM audit_log "
+                        "WHERE entity_type='sub_task' AND entity_id=? AND action='update' ORDER BY id",
+                        (subtask['id'],),
+                    ).fetchall()
+                self.assertEqual(len(changes), 2)
+                self.assertEqual(changes[0]['actor_user_id'], self.users['owner'])
+                self.assertEqual(changes[0]['reason'], 'Review delegated')
+                self.assertEqual(json.loads(changes[0]['changes_json'])['assigned_to'], {'old': target, 'new': other})
+                self.assertEqual(json.loads(changes[1]['changes_json'])['assigned_to'], {'old': other, 'new': None})
+                free = self.call(client, owner, 'create_subtask', {**create, 'assigned_to': 0})
+                self.assertIsNone(free['assigned_to'])
+                self.call(client, owner, 'update_subtask', {**key, 'assigned_to': target})
+                self.call(client, owner, 'assign_subtask', {**key, 'user_id': 0})
+                self.assertIsNone(self.call(client, owner, 'get_subtask', key)['assigned_to'])
+
+    def test_subtask_assignment_uses_current_project_or_global_write_grant(self):
+        agent = self.users['reader']
+
+        def grant(level, *, edit=False, create=False):
+            with closing(database.get_db()) as db, db:
+                db.execute('UPDATE mcp_tokens SET global_permission=? WHERE id=?', (level, self.token_ids['reader']))
+                db.execute('UPDATE project_members SET can_edit=?,can_create=? WHERE project_id=? AND user_id=?',
+                           (edit, create, self.project, agent))
+
+        for app, port in ((legacy_app, 8504), (dedicated_app, 8506)):
+            with self.subTest(port=port), TestClient(app, base_url=f'http://tareas.test:{port}') as client:
+                grant('none')
+                owner = self.initialize(client)
+                headers = self.initialize(client, 'reader')
+                create = {'project_id': self.project, 'name': 'Transfer'}
+                task = self.call(client, owner, 'create_subtask', create)
+                key = {'subtask_id': task['id']}
+                assign = {**key, 'user_id': self.users['owner']}
+
+                def denied(tool, args):
+                    result = self.call(client, headers, tool, args, error=True)
+                    self.assertEqual(result['structuredContent']['code'], 'permission_denied')
+
+                # Changed grants are effective in the same MCP session.
+                for level, edit in [('write', False), ('read', True)]:
+                    grant(level, edit=edit)
+                    self.call(client, headers, 'assign_self', key)
+                    self.assertEqual(self.call(client, headers, 'get_subtask', key)['assigned_to'], agent)
+                    self.call(client, headers, 'assign_subtask', assign)
+                    self.assertEqual(self.call(client, headers, 'get_subtask', key)['assigned_to'], self.users['owner'])
+                    self.call(client, headers, 'update_subtask', {**key, 'assigned_to': 0})
+                    self.assertIsNone(self.call(client, headers, 'get_subtask', key)['assigned_to'])
+                    denied('update_project', {'project_id': self.project, 'assigned_to': agent})
+                    denied('assign_self', {'task_id': self.project})
+                    denied('delete_subtask', key)
+                    denied('create_subtask', create)
+                    grant(level, edit=edit, create=True)
+                    new = self.call(client, headers, 'create_subtask', {**create, 'assigned_to': self.users['owner']})
+                    self.assertEqual(new['assigned_to'], self.users['owner'])
+
+                # Being the assignee or having create access alone cannot delegate access.
+                self.call(client, owner, 'update_subtask', {**key, 'assigned_to': agent})
+                grant('read', create=True)
+                denied('assign_subtask', assign)
+                denied('assign_self', key)
+                denied('update_subtask', {**key, 'assigned_to': 0, 'name': 'Forbidden'})
+                denied('create_subtask', {**create, 'assigned_to': self.users['owner']})
+                self.assertEqual(self.call(client, headers, 'create_subtask', create)['assigned_to'], agent)
+                saved = self.call(client, owner, 'get_subtask', key)
+                self.assertEqual((saved['assigned_to'], saved['name']), (agent, 'Transfer'))
+                # Project assignment permits contributions, not delegation.
+                self.call(client, owner, 'update_project', {'project_id': self.project, 'assigned_to': agent})
+                self.call(client, owner, 'assign_subtask', assign)
+                grant('none')
+                denied('assign_subtask', {**key, 'user_id': 0})
+                self.call(client, owner, 'update_project', {'project_id': self.project, 'assigned_to': 0})
+
     def test_file_ranges_search_and_current_read_permissions_on_both_ports(self):
         file_storage.local_path(self.project, 'large.txt').write_text('x' * (1024 * 1024 + 10) + '\nTreffer\nEnde')
         for app, port in ((legacy_app, 8504), (dedicated_app, 8506)):

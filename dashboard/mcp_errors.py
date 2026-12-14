@@ -77,16 +77,19 @@ def _error_result(payload: dict) -> _ErrorResult:
     )
 
 
-def _validation_payload(exc: ValidationError) -> dict:
+def _validation_payload(exc: ValidationError, name: str) -> dict:
     errors = []
     for error in exc.errors(include_input=False, include_context=False, include_url=False):
         # Nur Feldnamen/Indizes aus loc, niemals input, msg oder ctx uebernehmen.
         field = ".".join(str(part) for part in error["loc"])
         root_field = str(error["loc"][0]) if error["loc"] else ""
+        if name == "assign_subtask" and root_field == "user_id":
+            root_field = "assigned_to"
         code, message = {
             "status": ("invalid_status", "status muss offen, in_arbeit, erledigt oder abgebrochen sein"),
             "status_percent": ("invalid_progress", "status_percent muss eine ganze Zahl von 0 bis 100 sein"),
             "parent_subtask_id": ("invalid_parent_subtask", "parent_subtask_id muss eine ganze Zahl ab 0 sein"),
+            "assigned_to": ("invalid_assignee", "Benutzer-ID muss eine ganze Zahl ab 0 sein"),
             "encoding": ("invalid_encoding", "Die angegebene Kodierung wird nicht unterstuetzt"),
             "offset": ("invalid_pagination", "offset muss eine ganze Zahl ab 0 sein"),
             "limit": ("invalid_pagination", "limit liegt ausserhalb des erlaubten Bereichs"),
@@ -116,6 +119,8 @@ def _request_fields(payload: dict, name: str, arguments: dict) -> dict:
         aliases["task_id"] = "project_id"
     if name == "add_dependency":
         aliases["predecessor_ids"] = "depends_on_id"
+    if name == "assign_subtask":
+        aliases["assigned_to"] = "user_id"
     if name == "note.update":
         aliases["note_user_id"] = "user_id"
     if name == "patch_description":
@@ -145,7 +150,7 @@ class StructuredToolErrors(Middleware):
         except MCPToolError as exc:
             payload = exc.payload()
         except ValidationError as exc:
-            payload = _validation_payload(exc)
+            payload = _validation_payload(exc, context.message.name)
         except HTTPException as exc:
             payload = tool_error_from_http(exc).payload()
         except FastMCPValidationError:

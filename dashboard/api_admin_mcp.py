@@ -33,7 +33,7 @@ router = APIRouter(prefix="/api/admin/mcp", tags=["mcp-admin"])
 MCP_TOOLS = [
     "get_agent_guide",
     "list_projects", "list_projects_page", "get_project", "get_project_status", "create_project", "update_project", "delete_project", "patch_description",
-    "list_subtasks", "get_subtask", "create_subtask", "update_subtask", "delete_subtask",
+    "list_subtasks", "get_subtask", "create_subtask", "update_subtask", "assign_subtask", "delete_subtask",
     "move_subtask", "set_subtask_position",
     "add_dependency", "remove_dependency",
     "note.list", "note.write", "note.update", "note.delete",

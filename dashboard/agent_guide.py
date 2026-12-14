@@ -138,6 +138,7 @@ def build_agent_metadata(request: Request | None = None, *, mcp_base_url: str | 
             "note.write is an upsert for the current user's one editable note and overwrites that note on repeated calls.",
             "Admins can correct content; authors can correct their own handoffs for 300 seconds with current contribution rights and the revision from handoff.get/list. Author and creation time stay unchanged.",
             "note.delete removes only the current user's editable note.",
+            "Project creators, admins and tokens with global write or project edit access can assign subtasks to active users from list_users() with assign_subtask(subtask_id, user_id, reason=None). Use user_id=0 to clear the assignment. create_subtask and update_subtask accept the same ID as assigned_to. Creation requires separate permission.",
             "Project assignees can read notes and handoffs on all subtasks and write their own, without individual subtask assignments. For subtasks, task_id is the project ID and subtask_id is the subtask ID.",
             "handoff.add creates a separate history item; handoff.delete removes a handoff by handoff_id.",
             "handoff_id is typed, e.g. task:123 or subtask:456; never pass a bare numeric entry id.",
@@ -216,9 +217,18 @@ Arbeitsregeln:
 - REST, MCP und Dateiablage pruefen dieselben Aufgabenrechte. Lesefreigaben
   erlauben nur Lesen, Schreibfreigaben auch Inhalte und eigene Beitraege.
   Projektfreigaben gelten fuer alle Teilaufgaben, Erstellen braucht ein eigenes Recht.
-- Zuweisungen, Loeschen von Aufgaben/Teilaufgaben und Freigaben verwalten nur Ersteller und Admins.
-  Das gilt auch fuer `assign_self`. Bei fremden Aufgaben muss der Ersteller
-  oder ein Admin die Session zuweisen oder freigeben.
+- Fuer Teilaufgaben die aktive Benutzer-ID mit `list_users()` ermitteln.
+  `assign_subtask(subtask_id=42, user_id=7)` weist die Teilaufgabe zu,
+  `user_id=0` hebt die Zuweisung auf. Optional `reason` angeben.
+  `create_subtask` und `update_subtask` akzeptieren dieselbe ID als `assigned_to`.
+  Ohne Angabe wird bei der Erstellung der aufrufende MCP-User eingetragen,
+  beim Aktualisieren bleibt die Zuweisung unveraendert.
+- Neben Projekterstellern und Admins duerfen MCP-Tokens mit globalem
+  Schreibrecht oder Bearbeitungsfreigabe am Projekt Teilaufgaben zuweisen.
+  Das gilt auch fuer `assign_self(subtask_id=...)`. Eine reine Zuweisung
+  oder Erstellfreigabe reicht dafuer nicht. Das Erstellen selbst braucht
+  weiterhin das Erstellrecht. Aufgaben und Projekte zuweisen, Loeschen und
+  Freigaben verwalten duerfen nur die jeweiligen Ersteller und Admins.
 - `file.list`, `file.read`, `file.search`, `file.write`, `file.mkdir`, `file.move` und
   `file.delete` nutzen die konfigurierte lokale oder WebDAV-Projektablage.
   `task_id` ist die Projekt-ID, Pfade sind relativ zu dessen Ablage.

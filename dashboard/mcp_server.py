@@ -589,6 +589,25 @@ def get_subtask(subtask_id: int) -> dict:
         return st
 
 
+SubtaskAssignee = Annotated[int, Field(
+    strict=True, ge=0, description="Aktive Benutzer-ID aus list_users(), 0 fuer keine Zuweisung.",
+)]
+
+
+def _subtask_assignee(db, assigned_to: int, rights: dict, *, creator_id: int | None = None) -> int | None:
+    """Recht und Ziel unter derselben Schreibsperre wie die Teilaufgabe pruefen."""
+    # Wer Teilaufgaben erstellen darf, kann sie weiterhin fuer sich selbst anlegen.
+    if not rights["can_assign_subtask"] and assigned_to != creator_id:
+        raise MCPToolError("permission_denied", "Zuweisungen erfordern Schreibrecht am Projekt", field="assigned_to")
+    if type(assigned_to) is not int or not 0 <= assigned_to < 2**63:
+        raise MCPToolError("invalid_assignee", "Benutzer-ID muss eine ganze Zahl ab 0 sein", field="assigned_to")
+    if assigned_to == 0:
+        return None
+    if not db.execute("SELECT 1 FROM users WHERE id = ? AND is_active = 1", (assigned_to,)).fetchone():
+        raise MCPToolError("invalid_assignee", "Aktiven Benutzer aus list_users() angeben", field="assigned_to")
+    return assigned_to
+
+
 @mcp.tool
 def create_subtask(
     project_id: int,
@@ -599,10 +618,14 @@ def create_subtask(
     priority: int = 50,
     status_percent: StatusPercent = 0,
     predecessor_ids: list[int] | None = None,
-    assigned_to: int | None = None,
+    assigned_to: SubtaskAssignee | None = None,
     depends_on_project: bool = False,
 ) -> dict:
     """Legt eine Teilaufgabe an. Vorgaenger muessen zum Projekt gehoeren.
+    assigned_to ist die Benutzer-ID aus list_users(). Ohne Angabe wird die
+    Teilaufgabe dem aufrufenden MCP-User zugewiesen, mit 0 bleibt sie frei.
+    Fuer andere Benutzer ist zusaetzlich zum Erstellrecht das Schreibrecht
+    am Projekt erforderlich (siehe assign_subtask).
     Keine Zyklen oder transitiv redundanten Abhaengigkeiten.
     name ist der fachliche Titel ohne Positionspraefix. id bleibt stabil,
     position_number ist allein fuer die veraenderliche Anzeigereihenfolge da."""
@@ -616,16 +639,14 @@ def create_subtask(
     with db_transaction() as db:
         db.execute("BEGIN IMMEDIATE")
         _, rights = _access(require_task_access, db, project_id, user, "create")
-        if assigned_to not in (None, user["id"]) and not rights["can_manage"]:
-            raise MCPToolError("permission_denied", "Nur Ersteller und Admins duerfen Zuweisungen aendern", field="assigned_to")
-        if not db.execute("SELECT id FROM tasks WHERE id = ?", (project_id,)).fetchone():
-            raise MCPToolError("task_not_found", f"Projekt {project_id} nicht gefunden", field="project_id")
+        assigned = user["id"] if assigned_to is None else _subtask_assignee(
+            db, assigned_to, rights, creator_id=user["id"],
+        )
         # naechste position_number ermitteln
         next_pos = db.execute(
             "SELECT COALESCE(MAX(position_number), 0) + 1 AS p FROM sub_tasks WHERE project_id = ?",
             (project_id,),
         ).fetchone()["p"]
-        assigned = assigned_to if assigned_to is not None else user["id"]
         cursor = db.execute(
             """INSERT INTO sub_tasks
                (project_id, name, description, area_id, deadline, priority, status_percent,
@@ -657,12 +678,15 @@ def update_subtask(
     deadline: str | None = None,
     priority: int | None = None,
     status_percent: StatusPercent | None = None,
-    assigned_to: int | None = None,
+    assigned_to: SubtaskAssignee | None = None,
     predecessor_ids: list[int] | None = None,
     reason: str | None = None,
     description_revision: str | None = None,
 ) -> dict:
     """Aktualisiert eine Teilaufgabe. Nur uebergebene Felder werden geaendert.
+    Zum Zuweisen oder Wechseln assigned_to mit der Benutzer-ID aus list_users()
+    setzen. 0 hebt die Zuweisung auf, ohne Angabe bleibt sie bestehen.
+    Hierfuer gilt dasselbe Projektschreibrecht wie bei assign_subtask.
     predecessor_ids ersetzt KOMPLETT die bestehenden Vorgaenger.
     Keine Zyklen oder transitiv redundanten Abhaengigkeiten, auch nicht an anderen Teilaufgaben.
     Bei progress_automatic=true ist status_percent gesperrt (Fehlercode
@@ -683,8 +707,6 @@ def update_subtask(
         _, rights = _access(require_subtask_access, db, subtask_id, user, "edit")
         if status_percent is not None:
             _access(ensure_manual_progress, db, subtask_id)
-        if assigned_to is not None and not rights["can_manage"]:
-            raise MCPToolError("permission_denied", "Nur Ersteller und Admins duerfen Zuweisungen aendern", field="assigned_to")
         if predecessor_ids is not None:
             _access(require_task_access, db, before["project_id"], user, "structure")
         old_predecessors = [r[0] for r in db.execute(
@@ -709,10 +731,9 @@ def update_subtask(
         if status_percent is not None:
             updates.append("status_percent = ?"); values.append(status_percent); new_vals["status_percent"] = status_percent
         if assigned_to is not None:
-            if assigned_to == 0:
-                updates.append("assigned_to = NULL"); new_vals["assigned_to"] = None
-            else:
-                updates.append("assigned_to = ?"); values.append(assigned_to); new_vals["assigned_to"] = assigned_to
+            new_vals["assigned_to"] = _subtask_assignee(db, assigned_to, rights)
+            updates.append("assigned_to = ?")
+            values.append(new_vals["assigned_to"])
         if updates:
             values.append(subtask_id)
             db.execute(f"UPDATE sub_tasks SET {', '.join(updates)} WHERE id = ?", values)
@@ -735,6 +756,23 @@ def update_subtask(
     changes = diff_fields(old_values, {**old_values, **new_vals}, list(new_vals))
     log_change(user, "sub_task", subtask_id, "update", changes, reason=reason)
     return {"ok": True}
+
+
+@mcp.tool
+def assign_subtask(
+    subtask_id: Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)],
+    user_id: SubtaskAssignee,
+    reason: str | None = None,
+) -> dict:
+    """Weist eine Teilaufgabe einem anderen Benutzer oder MCP-Agenten zu.
+
+    Erlaubt fuer Projektersteller, Admins und Tokens mit Schreibrecht
+    am Projekt (global oder per Projektfreigabe). Zuweisung allein reicht nicht.
+    user_id ist die ID aus list_users(), 0 hebt die Zuweisung auf.
+    Ersetzt eine bisherige Zuweisung. reason ist die optionale Begruendung
+    im Audit (max. 1000 Zeichen). Erfolg liefert {"ok": true}.
+    """
+    return update_subtask(subtask_id, assigned_to=user_id, reason=reason)
 
 
 @mcp.tool
@@ -1644,24 +1682,23 @@ def search(query: str, limit: int = 20, project_id: int | None = None,
 
 @mcp.tool
 def assign_self(task_id: int | None = None, subtask_id: int | None = None) -> dict:
-    """Weist die Aufgabe oder Teilaufgabe dem aufrufenden MCP-User zu."""
+    """Weist die Aufgabe oder Teilaufgabe dem aufrufenden MCP-User zu.
+    Bei Teilaufgaben gilt dasselbe Recht wie fuer assign_subtask,
+    bei Aufgaben und Projekten ist Verwaltungsrecht erforderlich."""
     user = _user()
     if task_id is None and subtask_id is None:
         raise MCPToolError("missing_target", "task_id oder subtask_id erforderlich", fields=["task_id", "subtask_id"])
     with db_transaction() as db:
+        db.execute("BEGIN IMMEDIATE")
         if subtask_id is not None:
-            _access(require_subtask_access, db, subtask_id, user, "manage", task_id=task_id)
-            if not db.execute("SELECT id FROM sub_tasks WHERE id = ?", (subtask_id,)).fetchone():
-                raise MCPToolError("subtask_not_found", f"Teilaufgabe {subtask_id} nicht gefunden", field="subtask_id")
+            before, _ = _access(require_subtask_access, db, subtask_id, user, "assign_subtask", task_id=task_id)
             db.execute("UPDATE sub_tasks SET assigned_to = ? WHERE id = ?", (user["id"], subtask_id))
             entity_type, entity_id = "sub_task", subtask_id
         else:
-            _access(require_task_access, db, task_id, user, "manage")
-            if not db.execute("SELECT id FROM tasks WHERE id = ?", (task_id,)).fetchone():
-                raise MCPToolError("task_not_found", f"Projekt {task_id} nicht gefunden", field="task_id")
+            before, _ = _access(require_task_access, db, task_id, user, "manage")
             db.execute("UPDATE tasks SET assigned_to = ? WHERE id = ?", (user["id"], task_id))
             entity_type, entity_id = "task", task_id
-    log_change(user, entity_type, entity_id, "update", {"assigned_to": {"new": user["id"]}})
+    log_change(user, entity_type, entity_id, "update", {"assigned_to": {"old": before["assigned_to"], "new": user["id"]}})
     return {"assigned": True, "entity_type": entity_type, "entity_id": entity_id, "user_id": user["id"]}
 
 

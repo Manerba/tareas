@@ -66,9 +66,18 @@ Arbeitsregeln:
 - REST, MCP und Dateiablage pruefen dieselben Aufgabenrechte. Lesefreigaben
   erlauben nur Lesen, Schreibfreigaben auch Inhalte und eigene Beitraege.
   Projektfreigaben gelten fuer alle Teilaufgaben, Erstellen braucht ein eigenes Recht.
-- Zuweisungen, Loeschen von Aufgaben/Teilaufgaben und Freigaben verwalten nur Ersteller und Admins.
-  Das gilt auch fuer `assign_self`. Bei fremden Aufgaben muss der Ersteller
-  oder ein Admin die Session zuweisen oder freigeben.
+- Fuer Teilaufgaben die aktive Benutzer-ID mit `list_users()` ermitteln.
+  `assign_subtask(subtask_id=42, user_id=7)` weist die Teilaufgabe zu,
+  `user_id=0` hebt die Zuweisung auf. Optional `reason` angeben.
+  `create_subtask` und `update_subtask` akzeptieren dieselbe ID als `assigned_to`.
+  Ohne Angabe wird bei der Erstellung der aufrufende MCP-User eingetragen,
+  beim Aktualisieren bleibt die Zuweisung unveraendert.
+- Neben Projekterstellern und Admins duerfen MCP-Tokens mit globalem
+  Schreibrecht oder Bearbeitungsfreigabe am Projekt Teilaufgaben zuweisen.
+  Das gilt auch fuer `assign_self(subtask_id=...)`. Eine reine Zuweisung
+  oder Erstellfreigabe reicht dafuer nicht. Das Erstellen selbst braucht
+  weiterhin das Erstellrecht. Aufgaben und Projekte zuweisen, Loeschen und
+  Freigaben verwalten duerfen nur die jeweiligen Ersteller und Admins.
 - `file.list`, `file.read`, `file.write`, `file.mkdir`, `file.move` und
   `file.delete` nutzen die konfigurierte lokale oder WebDAV-Projektablage.
   `task_id` ist die Projekt-ID, Pfade sind relativ zu dessen Ablage.

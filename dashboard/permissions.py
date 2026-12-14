@@ -15,13 +15,17 @@ def task_permissions(db, task, user: dict) -> dict:
     shared_create = bool(member and member["can_create"] and task["task_type"] == "projekt")
     shared_read = bool(member and (member["can_read"] or shared_edit or shared_create))
     global_permission = user.get("global_permission")
-    structure = manager or legacy or shared_edit or global_permission == "write"
-    edit = structure or (assignee and user.get("auth_source") == "mcp")
+    mcp_user = user.get("auth_source") == "mcp"
+    write_grant = shared_edit or global_permission == "write"
+    structure = manager or legacy or write_grant
+    edit = structure or (assignee and mcp_user)
     return {
         "can_read": manager or legacy or assignee or shared_read or global_permission in ("read", "write"),
         "can_edit": edit,
         "can_edit_status": edit or assignee,
         "can_manage": manager,
+        # Eine blosse Zuweisung gibt kein Recht, den Zugriff weiterzugeben.
+        "can_assign_subtask": manager or (mcp_user and write_grant and task["task_type"] == "projekt"),
         "can_create": task["task_type"] == "projekt" and (manager or legacy or shared_create),
         "can_structure": structure,
         "can_contribute": edit or assignee,

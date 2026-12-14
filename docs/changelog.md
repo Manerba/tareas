@@ -1,6 +1,7 @@
 # Changelog
 
 Zeitstempel;Version;Kategorie;Beschreibung
+14.12.2026 18:01;0.0.1+162;Feature;Mit assign_subtask können Projektersteller, Admins und MCP-Tokens mit globalem Schreibrecht oder Bearbeitungsfreigabe am Projekt Teilaufgaben an andere aktive Benutzer oder Agenten vergeben, wechseln und die Zuweisung aufheben. Die optionale Begründung erscheint im Audit.
 14.12.2026 16:33;0.0.1+161;Aenderung;Beim Zuklappen eines Projekts kehrt die Aufgabenliste zur vorherigen Scrollposition zurück. Auch eine halb sichtbare Zeile bleibt an derselben Stelle.
 14.12.2026 15:43;0.0.1+160;Aenderung;Beim Scrollen um ganze Zeilen mit dem Mausrad bleibt die vorherige Zeile zur Hälfte sichtbar. Am Listenanfang steht die erste Zeile wieder vollständig unter dem Tabellenkopf. Der Pfeil entfällt, der Schatten bleibt.
 14.12.2026 15:24;0.0.1+159;Aenderung;Beim Öffnen eines Projekts klappt der Detailbereich in den ersten 250 ms auf, während Filterleiste und Tabellenkopf ausblenden. Anschließend gleitet das geöffnete Projekt in 250 ms nach oben.

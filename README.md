@@ -255,7 +255,18 @@ MCP transport sessions belong to the endpoint where they were established.
 - Assigning a project to a user grants access to notes and handoffs on all its subtasks, including writing their own notes and handoffs. Individual subtask assignments are not required for this access.
 - The Admin audit log records writes and successful read-only MCP tool calls. Filter by action `read` to see the token, actor, time, tool and explicit target (IDs or file path). Queries and returned content are omitted. `note.update` remains admin-only. `handoff.update` also lets authors with contribution rights correct their own entries within 300 seconds using the revision from `handoff.get/list`; author and creation time are preserved.
 - For a shift report, call `recent_activity(since="2026-12-11T00:00:00Z", until="2026-12-12T00:00:00Z")`. The start is inclusive and the end exclusive. Pass `next_cursor` as `cursor` with the same filters to read the next page. Each page checks current read permissions and includes machine-readable `coverage`, even when empty. Events include `entity_name`, `project_name`, `subtask_name` and `actor.display_name`. The feed covers recorded task, subtask, note and handoff events; audit gaps and ambiguous historical entries can be absent.
-- Available tools cover projects, subtasks, dependencies, editable notes (`note.*`), handoffs/progress history (`handoff.*`), project files (`file.*`), users, areas, search, self-assignment, and `whoami`.
+- Available tools cover projects, subtasks, dependencies, editable notes (`note.*`), handoffs/progress history (`handoff.*`), project files (`file.*`), users, areas, search, assignments, and `whoami`.
+
+Project creators, admins and MCP tokens with global write access or an edit
+share for the project can assign a subtask to another user or agent.
+Find the active user's ID with `list_users()`, then call
+`assign_subtask(subtask_id=42, user_id=7, reason="Ready for review")`.
+Use `user_id=0` to clear the assignment. The optional reason appears in the audit log.
+`create_subtask` and `update_subtask` accept the same ID as `assigned_to`.
+Omitting it assigns a new subtask to the caller and preserves an existing assignment on update.
+Creating subtasks still requires separate permission. Being assigned a subtask
+does not grant permission to reassign it. The same rules apply to `assign_self`
+for subtasks. Only creators and admins can assign top-level tasks and projects.
 
 Use `list_projects_page` for compact project lists. It returns `items`, `total`,
 `offset`, `limit`, and `next_offset`; pass `next_offset` as the next request's
