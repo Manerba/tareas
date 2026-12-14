@@ -1,6 +1,9 @@
 # Changelog
 
 Zeitstempel;Version;Kategorie;Beschreibung
+14.12.2026 10:51;0.0.1+155;Aenderung;Aufwärtspfeil und Schatten im Tabellenkopf zeigen die Scrollposition an. Beim Aufklappen gleitet das Projekt in 250 ms unter den Seitenkopf, während Filterleiste und Tabellenkopf ausblenden. Bei reduzierter Bewegung erfolgt der Wechsel direkt.
+14.12.2026 10:36;0.0.1+154;Aenderung;Beide Projekt-Trenngriffe verschieben bei minimaler Verlaufsbreite den anderen Trenngriff mit, bis auch die gegenüberliegende Außenspalte ihre Mindestbreite erreicht.
+14.12.2026 10:24;0.0.1+153;Feature;Erfolgreiche MCP-Lesewerkzeuge mit Token und Ziel im Admin-Audit erfassen. Projekt-Handoffs zwischen Beschreibung und Dateiablage mit zwei verstellbaren Trennlinien anzeigen.
 12.12.2026 05:02;0.0.1+152;Feature;recent_activity liefert maschinenlesbare Audit-Abdeckung auf jeder Seite sowie Objekt-, Projekt-, Teilaufgaben- und Akteursnamen.
 12.12.2026 04:51;0.0.1+151;Feature;MCP recent_activity liefert protokollierte Änderungen an Aufgaben, Teilaufgaben, Notizen und Handoffs im Zeitfenster mit aktuellen Leserechten, Projekt- und Typfiltern sowie stabiler Cursor-Paginierung. Eindeutig zuordenbare Audit-Alteinträge werden übernommen.
 09.12.2026 12:31;0.0.1+150;Feature;Globale MCP-Tokenrechte beim Erstellen und nachträglich vergeben und mit Projektfreigaben kombinieren.

@@ -2,8 +2,7 @@
 Tareas - Audit-Log fuer Aenderungen an Aufgaben/Teilaufgaben/Notes/Dependencies.
 
 Persistiert WHO did WHAT, WHEN, WHERE und (optional) ein JSON-Diff der Aenderungen.
-Wird aus REST-Endpunkten und MCP-Tools aufgerufen. Reads werden NICHT geloggt
-(zu viel Rauschen) - nur Schreib-Operationen.
+Wird aus REST-Endpunkten und MCP-Tools aufgerufen. Erfolgreiche MCP-Lesewerkzeuge werden als mcp_read protokolliert.
 """
 
 import json

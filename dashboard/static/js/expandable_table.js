@@ -814,7 +814,7 @@ class ExpandableTable {
         if (wrapper) {
             const wasExpanded = wrapper.classList.contains('expanded');
 
-            // Beim Zuklappen: Scroll-Position relativ zur Zeile merken
+            // Ausgangsposition vor dem Layoutwechsel für Öffnen und Schließen.
             const rowTop = wrapper.getBoundingClientRect().top;
 
             wrapper.classList.toggle('expanded');
@@ -822,7 +822,7 @@ class ExpandableTable {
             // Callback aufrufen wenn Zeile aufgeklappt wird
             if (!wasExpanded && this.options.onRowExpanded) {
                 const detailElement = wrapper.querySelector('.table-row-detail');
-                this.options.onRowExpanded(rowId, detailElement);
+                this.options.onRowExpanded(rowId, detailElement, rowTop);
             }
 
             // Beim Zuklappen: Callback + Scroll-Position korrigieren

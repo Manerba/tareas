@@ -136,6 +136,14 @@ class MCPEndpointTests(unittest.TestCase):
                 self.assertIn(f'http://tareas.test:{port}/mcp/', json.dumps(guide))
                 self.assertIn(f'http://tareas.test:{port}/api/tasks/', guide['markdown'])
         with closing(database.get_db()) as db:
+            reads = db.execute("SELECT entity_id, changes_json FROM audit_log WHERE entity_type='mcp_read' AND action='read'").fetchall()
+            file_reads = [row for row in reads if json.loads(row["changes_json"])["tool"] == "file.read"]
+            self.assertEqual(len(file_reads), 2)
+            for row in file_reads:
+                self.assertEqual(row["entity_id"], self.token_ids["owner"])
+                self.assertEqual(json.loads(row["changes_json"]), {
+                    "tool": "file.read", "task_id": self.project, "path": "readme.md",
+                })
             logs = db.execute('SELECT actor_type,actor_user_id FROM audit_log').fetchall()
         self.assertTrue(logs)
         self.assertTrue(all(row['actor_type'] == 'mcp' and row['actor_user_id'] == self.users['owner'] for row in logs))
@@ -253,7 +261,7 @@ class MCPEndpointTests(unittest.TestCase):
                 self.assertEqual(updated, {'ok': True})
                 self.assertEqual(self.call(client, owner, 'get_project', {'project_id': self.project})['description'], source)
                 with closing(database.get_db()) as db:
-                    audit = db.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 1').fetchone()
+                    audit = db.execute("SELECT * FROM audit_log WHERE action='update' ORDER BY id DESC LIMIT 1").fetchone()
                 self.assertEqual((audit['actor_user_id'], audit['entity_id'], audit['reason']),
                                  (self.users['owner'], self.project, reason))
                 self.assertEqual(audit['actor_type'], 'mcp')

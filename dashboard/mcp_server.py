@@ -12,6 +12,7 @@ Persistenz: direkter Zugriff auf SQLite (selbe DB wie REST-API), Schreib-Ops
 laufen via audit_log.log_change(...) ins Audit.
 """
 
+import asyncio
 import base64
 import binascii
 import logging
@@ -21,6 +22,7 @@ from typing import Annotated, Literal
 
 import httpx
 from fastmcp import FastMCP
+from fastmcp.server.middleware import Middleware
 from fastmcp.server.dependencies import get_http_request
 from fastapi import HTTPException
 from pydantic import Field
@@ -167,9 +169,33 @@ def _subtask_with_predecessors(db, subtask_id: int) -> dict:
 # FastMCP-Instanz
 # ============================================================
 
+class ReadAccessAudit(Middleware):
+    """Erfolgreiche MCP-Lesewerkzeuge mit Ziel, ohne Anfrage- oder Antwortinhalte."""
+
+    tools = frozenset({
+        "get_agent_guide", "whoami", "list_users", "list_areas", "list_projects",
+        "list_projects_page", "get_project", "get_project_status", "list_subtasks",
+        "get_subtask", "note.list", "handoff.list", "handoff.get", "file.list",
+        "file.read", "file.search", "search", "recent_activity",
+    })
+
+    async def on_call_tool(self, context, call_next):
+        result = await call_next(context)
+        name = context.message.name
+        if name in self.tools:
+            arguments = context.message.arguments or {}
+            details = {"tool": name}
+            for key in ("project_id", "task_id", "subtask_id", "handoff_id", "path"):
+                if key in arguments:
+                    details[key] = arguments[key]
+            user = _user()
+            await asyncio.to_thread(log_change, user, "mcp_read", user.get("mcp_token_id"), "read", details)
+        return result
+
+
 mcp = FastMCP(
     name="Tareas",
-    middleware=[StructuredToolErrors()],
+    middleware=[StructuredToolErrors(), ReadAccessAudit()],
     mask_error_details=True,
     # Pydantic validiert dieselben Tooltypen im Middleware-Kontext. Die optionale
     # vorgelagerte JSON-Schema-Pruefung des SDK liefert nur Freitextfehler.

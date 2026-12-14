@@ -103,6 +103,12 @@ function initTaskTableHeaderOffset() {
     observer.observe(header);
     observer.observe(filterBar);
     updateOffset();
+
+    const updateScrollHint = () => {
+        document.body.classList.toggle('task-list-scrolled', window.scrollY > 0);
+    };
+    window.addEventListener('scroll', updateScrollHint, { passive: true });
+    updateScrollHint();
 }
 
 function initEventListeners() {

@@ -17,6 +17,11 @@
     grid-template-columns: minmax(0, var(--project-description-width, 1fr)) 16px minmax(0, var(--project-files-width, 1fr));
 }
 
+.project-detail-columns.three-panes {
+    grid-template-columns: minmax(0, var(--project-description-width, 1fr)) 16px
+        minmax(0, var(--project-handoff-width, 1fr)) 16px minmax(0, var(--project-files-width, 1fr));
+}
+
 .project-detail-columns .project-detail-left {
     min-width: 0;
     min-height: 0;
@@ -132,6 +137,10 @@
         grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
         row-gap: 12px;
         height: var(--project-detail-height, 600px);
+    }
+    .project-detail-columns.three-panes {
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+        height: var(--project-detail-height, 840px);
     }
     .project-detail-split {
         display: none;

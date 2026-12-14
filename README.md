@@ -133,8 +133,9 @@ progress returns `linked_project_progress_readonly` with field `status_percent`.
 Subtask handoffs appear as a responsive grid beside the description. Each compact
 widget shows its ID, author, timestamp and a single-line preview of the note.
 Drag the separator to adjust the column widths or the bottom handle to resize
-their shared height. Project and task handoffs use the same widgets in a grid
-that grows with its content, without a resizable frame.
+their shared height. In projects, handoffs sit between the description and configured file storage.
+Drag either divider or focus it and use the arrow keys to resize adjacent panes.
+On narrow screens the panes stack.
 Click a handoff to open its dialog, or double-click to open a separate browser
 window directly. The dialog's **Ausklappen** button also opens a window and retains
 unsaved edits. Authors with contribution rights can correct their own handoffs for five minutes
@@ -248,7 +249,7 @@ MCP transport sessions belong to the endpoint where they were established.
 - Tokens are stored as SHA-256 hashes; revoked tokens stop working immediately.
 - Every token is mapped to its own `mcp` user in the database.
 - Assigning a project to a user grants access to notes and handoffs on all its subtasks, including writing their own notes and handoffs. Individual subtask assignments are not required for this access.
-- Write operations are recorded in the audit log and can be reviewed in the Admin Panel. `note.update` remains admin-only. `handoff.update` also lets authors with contribution rights correct their own entries within 300 seconds using the revision from `handoff.get/list`; author and creation time are preserved.
+- The Admin audit log records writes and successful read-only MCP tool calls. Filter by action `read` to see the token, actor, time, tool and explicit target (IDs or file path). Queries and returned content are omitted. `note.update` remains admin-only. `handoff.update` also lets authors with contribution rights correct their own entries within 300 seconds using the revision from `handoff.get/list`; author and creation time are preserved.
 - For a shift report, call `recent_activity(since="2026-12-11T00:00:00Z", until="2026-12-12T00:00:00Z")`. The start is inclusive and the end exclusive. Pass `next_cursor` as `cursor` with the same filters to read the next page. Each page checks current read permissions and includes machine-readable `coverage`, even when empty. Events include `entity_name`, `project_name`, `subtask_name` and `actor.display_name`. The feed covers recorded task, subtask, note and handoff events; audit gaps and ambiguous historical entries can be absent.
 - Available tools cover projects, subtasks, dependencies, editable notes (`note.*`), handoffs/progress history (`handoff.*`), project files (`file.*`), users, areas, search, self-assignment, and `whoami`.
 

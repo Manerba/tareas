@@ -3,7 +3,7 @@
    ======================================== */
 
 /* Ohne oberen Innenabstand sitzt der Tabellenkopf von Anfang an an seiner Sticky-Position. */
-.main-app > .container:has(> #aufgabenTableContainer):not(:has(.project-focus.expanded)) {
+.main-app > .container:has(> #aufgabenTableContainer) {
     padding-top: 0;
 }
 
@@ -11,8 +11,49 @@
     top: var(--task-table-header-top, calc(var(--header-height) + var(--filter-bar-height)));
 }
 
+.task-list-scrolled #aufgabenTableContainer > .table-header {
+    box-shadow: var(--shadow-md);
+}
+
+.task-list-scrolled #aufgabenTableContainer > .table-header > .header-expand::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-top: 4px;
+    border-top: 2px solid currentColor;
+    border-left: 2px solid currentColor;
+    transform: rotate(45deg);
+}
+
+/* Beim Öffnen liegen beide Leisten über der bereits neu angeordneten Tabelle. */
+.main-app {
+    --project-open-animation: 250ms ease-in-out both;
+}
+
+.project-opening.expanded {
+    animation: project-slide-in var(--project-open-animation);
+}
+
+@keyframes project-slide-in {
+    from { transform: translateY(var(--project-start-offset)); }
+    to { transform: translateY(0); }
+}
+
+@keyframes project-bars-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+.main-app:has(#aufgabenTableContainer > .table-body > .project-opening.expanded) > .filter-bar,
+#aufgabenTableContainer > .table-header:has(+ .table-body > .project-opening.expanded) {
+    position: fixed;
+    inset-inline: var(--content-inset, 0px);
+    pointer-events: none;
+    animation: project-bars-out var(--project-open-animation);
+}
+
 /* Projektansicht: Beim Zuklappen oder Neuladen erscheint die Liste wieder. */
-.table-header:has(+ .table-body > .project-focus.expanded),
+.table-header:has(+ .table-body > .project-focus.expanded:not(.project-opening)),
 .table-body:has(> .project-focus.expanded) > .table-row-wrapper:not(.project-focus.expanded) {
     display: none;
 }
@@ -22,7 +63,7 @@
     min-height: var(--project-scroll-min-height, 0px);
 }
 
-.main-app:has(#aufgabenTableContainer > .table-body > .project-focus.expanded) > .filter-bar {
+.main-app:has(#aufgabenTableContainer > .table-body > .project-focus.expanded:not(.project-opening)) > .filter-bar {
     /* Der Router setzt die Sichtbarkeit der Filterleiste als Inline-Style. */
     display: none !important;
 }

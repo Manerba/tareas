@@ -172,8 +172,8 @@ function renderMcpTokensSection() {
 function renderMcpAuditSection() {
     const filterOptions = {
         actor_type: ['', 'mcp', 'user', 'system'],
-        entity_type: ['', 'task', 'sub_task', 'task_note', 'sub_task_note', 'task_handoff', 'sub_task_handoff', 'task_note_entry', 'sub_task_note_entry', 'dependency', 'mcp_token', 'mcp_config'],
-        action: ['', 'create', 'update', 'delete', 'status_change', 'revoke'],
+        entity_type: ['', 'task', 'sub_task', 'task_note', 'sub_task_note', 'task_handoff', 'sub_task_handoff', 'task_note_entry', 'sub_task_note_entry', 'dependency', 'mcp_read', 'mcp_token', 'mcp_config'],
+        action: ['', 'read', 'create', 'update', 'delete', 'status_change', 'revoke'],
     };
     const filterLabels = {
         task_note_entry: 'task_note_entry (legacy)',

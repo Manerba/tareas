@@ -628,7 +628,27 @@ function createMarkdownField(containerId, content, options) {
     return editor;
 }
 
-async function onTaskRowExpanded(rowId, detailElement) {
+function openProjectView(wrapper, rowTop) {
+    wrapper.classList.add('project-focus');
+    // Nur ein einzeln aufgeklapptes Projekt hat eine sichtbare Ausgangszeile.
+    // Verlinkte Teilaufgaben und Sammelaktionen steuern ihre Position selbst.
+    if (rowTop === undefined || !wrapper.closest('#aufgabenTableContainer')) return;
+
+    window.scrollTo({ top: 0, left: window.scrollX, behavior: 'instant' });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const distance = rowTop - wrapper.getBoundingClientRect().top;
+    wrapper.style.setProperty('--project-start-offset', `${distance}px`);
+    wrapper.classList.add('project-opening');
+    const slide = wrapper.getAnimations().find(animation => animation.animationName === 'project-slide-in');
+    if (slide) {
+        slide.onfinish = () => wrapper.classList.remove('project-opening');
+    } else {
+        wrapper.classList.remove('project-opening');
+    }
+}
+
+async function onTaskRowExpanded(rowId, detailElement, rowTop) {
     if (!detailElement || !aufgabenTable) return;
 
     const row = aufgabenTable.filteredData.find(r => String(r.id) === String(rowId));
@@ -646,10 +666,10 @@ async function onTaskRowExpanded(rowId, detailElement) {
         // Auch bei gesammelt geoeffneten Zeilen bleibt genau ein Projekt sichtbar.
         wrapper.parentElement.querySelectorAll(':scope > .project-focus').forEach(other => {
             if (other === wrapper) return;
-            other.classList.remove('project-focus', 'expanded');
+            other.classList.remove('project-focus', 'project-opening', 'expanded');
             deactivateInlineEditing(other.dataset.rowId);
         });
-        wrapper.classList.add('project-focus');
+        openProjectView(wrapper, rowTop);
     }
     updateExpandAllButton();
 
@@ -670,7 +690,15 @@ async function onTaskRowExpanded(rowId, detailElement) {
     const storageLabel = storageType === 'local' ? t('files.localStorage') : row.nextcloud_path;
     const storageButton = `<button class="control-btn${storageType !== 'none' ? ' nc-active' : ''}" onclick="event.stopPropagation(); openFileStorageDialog(${row.id})">${storageLabel ? '&#128194; ' + escapeHtml(storageLabel) : t('nc.fileStorage')}</button>`;
 
-    html += `<div class="project-detail-columns${hasStorage ? ' has-file-storage' : ''}" id="pdColumns_${row.id}">`;
+    const isProject = row.task_type === 'projekt';
+    const handoffGrid = `<div class="subtask-notes-content handoff-grid${isProject ? ' subtask-handoff-grid' : ''}" id="taskNoteEntries_${row.id}"><em>${t('common.loading')}</em></div>`;
+    function divider(id, controls) {
+        return `<div class="project-detail-split" id="${id}_${row.id}" role="separator" tabindex="0"
+            aria-orientation="vertical" aria-controls="${controls}_${row.id}"
+            aria-label="${escapeAttr(t('detail.resizeWidth'))}" title="${escapeAttr(t('detail.resizeWidth'))}"></div>`;
+    }
+
+    html += `<div class="project-detail-columns${hasStorage ? ' has-file-storage' : ''}${isProject ? ' has-side-panel' : ''}${isProject && hasStorage ? ' three-panes' : ''}" id="pdColumns_${row.id}">`;
     html += `<div class="project-detail-left" id="pdDescription_${row.id}">`;
 
     // Beschreibung auch mit reinem Leserecht im gemeinsamen ausklappbaren Editor.
@@ -688,11 +716,13 @@ async function onTaskRowExpanded(rowId, detailElement) {
     }
 
     html += `</div>`; // project-detail-left
+    if (hasStorage || isProject) html += divider('pdSplit', 'pdDescription');
+    if (isProject) {
+        html += `<section class="subtask-handoff-panel" id="pdHandoffs_${row.id}">
+            ${renderHandoffHeader()}${handoffGrid}</section>`;
+    }
     if (hasStorage) {
-        html += `<div class="project-detail-split" id="pdSplit_${row.id}" role="separator" tabindex="0"
-            aria-orientation="vertical" aria-controls="pdDescription_${row.id}"
-            aria-valuemin="20" aria-valuemax="80" aria-valuenow="50"
-            aria-label="${escapeAttr(t('detail.resizeWidth'))}" title="${escapeAttr(t('detail.resizeWidth'))}"></div>`;
+        if (isProject) html += divider('pdFileSplit', 'pdHandoffs');
         html += `<div class="project-detail-right">
             <div id="fileBrowserContainer_${row.id}"></div>
         </div>`;
@@ -705,10 +735,9 @@ async function onTaskRowExpanded(rowId, detailElement) {
         <div class="subtask-notes-content" id="taskAllNotes_${row.id}"><em>${t('common.loading')}</em></div>
     </div>`;
 
-    html += `<div class="notes-section note-entries-list">
-        ${renderHandoffHeader()}
-        <div class="subtask-notes-content handoff-grid" id="taskNoteEntries_${row.id}"><em>${t('common.loading')}</em></div>
-    </div>`;
+    if (!isProject) {
+        html += `<div class="notes-section note-entries-list">${renderHandoffHeader()}${handoffGrid}</div>`;
+    }
 
     // Dateiablage-Button fuer Aufgaben (nicht-Projekte)
     if (row.task_type !== 'projekt' && canManageStorage && !hasStorage) {
@@ -814,7 +843,8 @@ async function onTaskRowExpanded(rowId, detailElement) {
     }
 }
 
-function onTaskRowCollapsed(rowId) {
+function onTaskRowCollapsed(rowId, wrapper) {
+    wrapper?.classList.remove('project-opening');
     deactivateInlineEditing(rowId);
     updateExpandAllButton();
 }
@@ -836,14 +866,7 @@ function initColumnResize(taskId, prefix = 'pd', sizeStore = projectDetailSizes)
         sizes.height = Math.max(200, height);
         columns.style.setProperty('--project-detail-height', `${sizes.height}px`);
     }
-    function setSplit(percent) {
-        sizes.split = Math.max(20, Math.min(80, percent));
-        columns.style.setProperty('--project-description-width', `${sizes.split}fr`);
-        columns.style.setProperty('--project-files-width', `${100 - sizes.split}fr`);
-        splitHandle?.setAttribute('aria-valuenow', Math.round(sizes.split));
-    }
     if (sizes.height) setHeight(sizes.height);
-    if (sizes.split) setSplit(sizes.split);
 
     function bindDrag(handle, cursor, startDrag) {
         if (!handle) return;
@@ -886,18 +909,49 @@ function initColumnResize(taskId, prefix = 'pd', sizeStore = projectDetailSizes)
         const startHeight = columns.getBoundingClientRect().height;
         return event => setHeight(startHeight + event.clientY - startY);
     });
-    bindDrag(splitHandle, 'ew-resize', event => {
-        const startX = event.clientX;
-        const startWidth = columns.querySelector('.project-detail-left').getBoundingClientRect().width;
-        const availableWidth = columns.clientWidth - splitHandle.offsetWidth;
-        return event => setSplit((startWidth + event.clientX - startX) / availableWidth * 100);
-    });
-    splitHandle?.addEventListener('keydown', event => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-        event.preventDefault();
-        if (event.key === 'Home') setSplit(20);
-        else if (event.key === 'End') setSplit(80);
-        else setSplit((sizes.split || 50) + (event.key === 'ArrowRight' ? 5 : -5));
+    if (!splitHandle) return;
+    const second = columns.querySelector('[id^="pdFileSplit_"]');
+    const handles = second ? [splitHandle, second] : [splitHandle];
+    const boundaries = second ? (sizes.threePaneSplit ||= [34, 67]) : [sizes.split || 50];
+    const minimum = second ? 15 : 20;
+
+    function applyWidths() {
+        const first = boundaries[0];
+        const last = boundaries[boundaries.length - 1];
+        columns.style.setProperty('--project-description-width', `${first}fr`);
+        columns.style.setProperty('--project-files-width', `${100 - last}fr`);
+        if (second) columns.style.setProperty('--project-handoff-width', `${last - first}fr`);
+        else sizes.split = first;
+        handles.forEach((handle, i) => {
+            handle.setAttribute('aria-valuemin', (i + 1) * minimum);
+            handle.setAttribute('aria-valuemax', 100 - (handles.length - i) * minimum);
+            handle.setAttribute('aria-valuenow', Math.round(boundaries[i]));
+        });
+    }
+    applyWidths();
+    handles.forEach((handle, i) => {
+        function setBoundary(value) {
+            boundaries[i] = Math.max((i + 1) * minimum,
+                Math.min(100 - (handles.length - i) * minimum, value));
+            if (second) {
+                if (i === 0) boundaries[1] = Math.max(boundaries[1], boundaries[0] + minimum);
+                else boundaries[0] = Math.min(boundaries[0], boundaries[1] - minimum);
+            }
+            applyWidths();
+        }
+        bindDrag(handle, 'ew-resize', event => {
+            const start = boundaries[i];
+            const x = event.clientX;
+            const width = columns.clientWidth - handles.reduce((sum, h) => sum + h.offsetWidth, 0);
+            return event => setBoundary(start + (event.clientX - x) / width * 100);
+        });
+        handle.addEventListener('keydown', event => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            if (event.key === 'Home') setBoundary(0);
+            else if (event.key === 'End') setBoundary(100);
+            else setBoundary(boundaries[i] + (event.key === 'ArrowRight' ? 5 : -5));
+        });
     });
 }
 

@@ -596,7 +596,8 @@ a.tab {
    ======================================== */
 
 .container {
-    padding: 15px 20px;
+    --content-inset: 20px;
+    padding: 15px var(--content-inset);
 }
 
 /* ========================================

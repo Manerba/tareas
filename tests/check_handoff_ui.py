@@ -304,21 +304,16 @@ def main():
         expect(page.locator('#stViewNoteEntries_2 .handoff-widget')).to_have_count(12)
         expect(page.locator('#stViewSplit_2')).to_be_visible()
 
-        # Projekt-Handoffs wachsen ohne Resize-Rahmen mit den Zeilen des Grids.
-        project_grid = page.locator('#taskNoteEntries_1')
+        # Projekt-Handoffs stehen neben der Beschreibung und scrollen im Panel.
+        project_grid = page.locator('#pdColumns_1 #taskNoteEntries_1')
         expect(project_grid.locator('.handoff-widget')).to_have_count(12)
-        expect(project_grid.locator('..').locator('.project-detail-resize')).to_have_count(0)
-        assert project_grid.evaluate('el => !el.closest(".project-detail-columns, .subtask-handoff-panel")')
-        initial_height = dimensions(project_grid)[1]
-        assert project_grid.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") >= 2
-        page.locator('#taskNoteEntries_1').screenshot(path='/tmp/tareas-project-handoffs.png')
+        expect(page.locator('#pdSplit_1')).to_be_visible()
+        assert project_grid.evaluate('el => el.scrollWidth <= el.clientWidth')
         page.set_viewport_size({'width': 390, 'height': 1000})
+        expect(page.locator('#pdSplit_1')).to_be_hidden()
         assert project_grid.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1
-        assert dimensions(project_grid)[1] > initial_height
-        assert project_grid.evaluate('el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth')
-        last = project_grid.locator('.handoff-widget').last.bounding_box()
-        bounds = project_grid.bounding_box()
-        assert last['y'] + last['height'] <= bounds['y'] + bounds['height'] + 1
+        assert project_grid.evaluate('el => el.scrollHeight > el.clientHeight')
+        project_grid = page.locator('#taskNoteEntries_1')
         page.set_viewport_size({'width': 1440, 'height': 1100})
 
         # Dieselbe ID im Projekt und der Teilaufgabe bezeichnet verschiedene Handoffs.

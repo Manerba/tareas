@@ -70,15 +70,67 @@ def main():
                     page.evaluate('y => window.scrollTo({top: y, behavior: "instant"})', scroll_y)
                     settle()
                     samples.append(page.evaluate('''() => {
-                        const header = document.querySelector('#aufgabenTableContainer > .table-header').getBoundingClientRect();
+                        const header = document.querySelector('#aufgabenTableContainer > .table-header');
                         const filter = document.getElementById('filterBar').getBoundingClientRect();
-                        return {top: header.top, filterBottom: filter.bottom, scrollY};
+                        const arrow = getComputedStyle(header.querySelector('.header-expand'), '::before');
+                        return {top: header.getBoundingClientRect().top, filterBottom: filter.bottom, scrollY,
+                            arrow: arrow.content !== 'none', shadow: getComputedStyle(header).boxShadow !== 'none'};
                     }'''))
                 assert max(sample['scrollY'] for sample in samples) > 400, (width, samples)
                 assert max(sample['top'] for sample in samples) - min(sample['top'] for sample in samples) < 1, (width, samples)
                 assert all(abs(sample['top'] - sample['filterBottom']) < 1 for sample in samples), (width, samples)
+                assert all(s['arrow'] == s['shadow'] == (s['scrollY'] > 0) for s in samples), (width, samples)
 
             check_sticky_header()
+
+            # Inspect the actual CSS animations at a fixed point, independent of frame rate.
+            project = page.locator('[data-row-id="25"]')
+            project.evaluate('el => el.scrollIntoView({block: "center"})')
+            settle()
+            motion = project.evaluate('''wrapper => {
+                const bars = [document.querySelector('#filterBar'),
+                    document.querySelector('#aufgabenTableContainer > .table-header')];
+                const top = () => wrapper.getBoundingClientRect().top;
+                const before = top();
+                wrapper.querySelector('.expand-icon').click();
+                const animations = [wrapper, ...bars].map(el =>
+                    el.getAnimations().find(animation => animation.animationName?.startsWith('project-')));
+                const durations = animations.map(animation => animation.effect.getTiming().duration);
+                for (const animation of animations) {
+                    animation.pause();
+                    animation.currentTime = 0;
+                }
+                const start = top();
+                for (const animation of animations) animation.currentTime = 125;
+                const middle = top();
+                const opacity = bars.map(el => Number(getComputedStyle(el).opacity));
+                for (const animation of animations) animation.play();
+                return {before, start, middle, opacity, durations};
+            }''')
+            assert motion['durations'] == [250, 250, 250], motion
+            assert abs(motion['before'] - motion['start']) < 1, motion
+            assert all(abs(value - 0.5) < 0.01 for value in motion['opacity']), motion
+            expect(page.locator('#filterBar')).to_be_hidden()
+            end = project.bounding_box()['y']
+            assert abs(end - page.locator('.main-app > .header').bounding_box()['height'] - 4) < 1, end
+            assert abs(motion['middle'] - (motion['before'] + end) / 2) < 1, motion
+            project.locator(':scope > .table-row > .expand-icon').click()
+
+            # An interrupted opening must restore the list immediately.
+            project.evaluate('''wrapper => {
+                const icon = wrapper.querySelector('.expand-icon');
+                icon.click();
+                icon.click();
+            }''')
+            expect(page.locator('.project-opening')).to_have_count(0)
+            expect(page.locator('#filterBar')).to_be_visible()
+            page.emulate_media(reduced_motion='reduce')
+            project.evaluate("wrapper => wrapper.querySelector('.expand-icon').click()")
+            expect(page.locator('.project-opening')).to_have_count(0)
+            assert page.locator('#filterBar').is_hidden()
+            project.locator(':scope > .table-row > .expand-icon').click()
+            page.emulate_media(reduced_motion='no-preference')
+            page.evaluate('window.scrollTo(0, 0)')
 
             def check_collapse(task_id):
                 icon = page.locator(f'[data-row-id="{task_id}"] > .table-row > .expand-icon')

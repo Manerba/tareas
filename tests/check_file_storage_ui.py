@@ -62,7 +62,7 @@ def main():
             return text;
         }""", translations)
         for name in ("expandable_table.js", "wysiwyg_editor.js", "app_core.js", "vendor/marked.umd.js",
-                     "vendor/turndown.js", "markdown_editor.js", "file_browser.js", "tab_aufgaben.js", "project_links.js"):
+                     "vendor/turndown.js", "markdown_editor.js", "description_editor.js", "file_browser.js", "tab_aufgaben.js", "project_links.js"):
             page.add_script_tag(content=(ROOT / "dashboard/static/js" / name).read_text())
         for name in ("style.css", "expandable_table.css", "aufgaben.css", "file_browser.css", "markdown_editor.css"):
             page.add_style_tag(content=(ROOT / "dashboard/static/css" / name).read_text())
@@ -107,7 +107,8 @@ def main():
         # Description height changes in both reading/editing modes without storage.
         columns = page.locator("#pdColumns_1")
         initial_height = columns.bounding_box()["height"]
-        expect(page.locator("#pdSplit_1")).to_have_count(0)
+        expect(page.locator("#pdSplit_1")).to_be_visible()
+        expect(page.locator("#pdFileSplit_1")).to_have_count(0)
         drag("#pdResize_1", dy=100)
         assert abs(columns.bounding_box()["height"] - initial_height - 100) < 2
         editor = page.locator("#wysiwygEditor_1")
@@ -144,10 +145,16 @@ def main():
         # The divider changes both widths; both panes still share the same height.
         left = page.locator(".project-detail-left")
         right = page.locator(".project-detail-right")
+        middle = page.locator("#pdHandoffs_1")
+        before_middle = middle.bounding_box()
         before_left, before_right = left.bounding_box(), right.bounding_box()
         drag("#pdSplit_1", dx=120)
         assert abs(left.bounding_box()["width"] - before_left["width"] - 120) < 2
-        assert abs(right.bounding_box()["width"] - before_right["width"] + 120) < 2
+        assert abs(middle.bounding_box()["width"] - before_middle["width"] + 120) < 2
+        assert abs(right.bounding_box()["width"] - before_right["width"]) < 2
+        drag("#pdFileSplit_1", dx=75)
+        assert abs(right.bounding_box()["width"] - before_right["width"] + 75) < 2
+        assert left.bounding_box()["x"] < middle.bounding_box()["x"] < right.bounding_box()["x"]
         saved_width = left.bounding_box()["width"]
         page.locator(".table-row > .expand-icon").click()
         expand()
@@ -158,6 +165,31 @@ def main():
         page.locator("#pdSplit_1").focus()
         page.keyboard.press("ArrowLeft")
         assert left.bounding_box()["width"] < saved_width
+
+        # Move the right divider past the middle pane's minimum in a single drag.
+        usable = sum(pane.bounding_box()["width"] for pane in (left, middle, right))
+        minimum = usable * 0.15
+        initial_left = left.bounding_box()["width"]
+        drag("#pdFileSplit_1", dx=-(middle.bounding_box()["width"] - minimum + 60))
+        assert abs(middle.bounding_box()["width"] - minimum) < 2
+        assert abs(left.bounding_box()["width"] - initial_left + 60) < 2
+        drag("#pdFileSplit_1", dx=-(initial_left - minimum))
+        assert abs(left.bounding_box()["width"] - minimum) < 2
+        assert abs(middle.bounding_box()["width"] - minimum) < 2
+        assert abs(right.bounding_box()["width"] - usable * 0.70) < 2
+        page.locator("#pdFileSplit_1").press("ArrowRight")
+        assert abs(left.bounding_box()["width"] - minimum) < 2
+        assert abs(middle.bounding_box()["width"] - usable * 0.20) < 2
+
+        # Mirror the gesture with the left divider: shrink history first, then storage.
+        prior_right = right.bounding_box()["width"]
+        drag("#pdSplit_1", dx=usable * 0.05 + 60)
+        assert abs(middle.bounding_box()["width"] - minimum) < 2
+        assert abs(right.bounding_box()["width"] - prior_right + 60) < 2
+        page.locator("#pdSplit_1").press("End")
+        assert abs(right.bounding_box()["width"] - minimum) < 2
+        assert abs(middle.bounding_box()["width"] - minimum) < 2
+        assert abs(left.bounding_box()["width"] - usable * 0.70) < 2
 
         # Narrow screens stack the panes and retain a working height handle.
         page.set_viewport_size({"width": 800, "height": 1000})
